@@ -590,6 +590,8 @@ html[data-theme=light] .pbd button.sl-s,html[data-theme=light] .pbd button.sl-f{
 .chd{padding:12px 8px 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
 .cnote{padding:14px 10px 6px;font-size:12px;opacity:.6;text-align:center;line-height:1.5}
 .cnote a{color:inherit}
+.row .nw{color:#ff5d8f;margin-right:6px;font-size:11px;vertical-align:2px}
+.row .pv{opacity:.85}
 .cload{padding:34px 10px;text-align:center;opacity:.7;font-size:14px}
 .cload i{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;vertical-align:-4px;margin-right:8px;animation:cspin .8s linear infinite}
 @keyframes cspin{to{transform:rotate(360deg)}}
@@ -689,7 +691,7 @@ html[data-theme=light] .empty .alt{border-color:rgba(20,20,40,.3)}
   <div class="legal">
    <nav aria-label="Документы"><button type="button" data-lg="terms">Пользовательское соглашение</button><button type="button" data-lg="privacy">Политика конфиденциальности</button><button type="button" data-lg="help">Справка</button></nav>
    <p>Плеер для личной музыки. Работает на вашем устройстве, ваши файлы никуда не отправляются.</p>
-   <p>Раздел «Каталог» показывает открытую музыку из сети Audius и работает только при интернете.</p>
+   <p>Раздел «Каталог» ищет музыку в Deezer (30-секундные превью) и Audius (полные треки независимых артистов) и работает только при интернете.</p>
    <p>Все права на музыку принадлежат её правообладателям. Добавляйте только то, чем вы вправе пользоваться.</p>
    <p>© 2026 Плеер · Личный проект bert1</p>
   </div>
@@ -1053,6 +1055,10 @@ function play(i,o){
  lastT=-1;acc=0;counted=false;
  if(waMode&&!t.online){au.pause();drawPlayer();if(!o.keep)paintPos(0,t.dur||0);render();saveLast(true);if(asLive)asLive();waPlay(t);return}
  au.cors=!(t.online&&noCors.has(t.id));
+ /* Deezer: ссылка на превью временная — перед игрой при необходимости берём свежую */
+ if(t.svc==='dz'){if(!(t.pv&&Date.now()-(t.pvAt||0)<6e5)){au.pause();drawPlayer();if(!o.keep)paintPos(0,t.dur||0);render();saveLast(true);if(asLive)asLive();
+   dzFresh(t).then(u=>{if(tracks[cur]!==t)return;urls[t.id]=u;au.cors=!noCors.has(t.id);au.src=u;au.play().catch(playErr)}).catch(e=>{console.error('Deezer preview:',e);if(tracks[cur]===t)toast(navigator.onLine?'Deezer не отдал превью этого трека':'Нет интернета')});return}
+  urls[t.id]=t.pv}
  if(!urls[t.id])urls[t.id]=t.online?streamUrl(t):URL.createObjectURL(srcBlob(t));
  au.src=urls[t.id];au.play().catch(playErr);
  drawPlayer();if(!o.keep)paintPos(0,t.dur||0);render();saveLast(true);if(asLive)asLive();
@@ -1095,10 +1101,10 @@ au.onpause=()=>{lastT=-1;drawCtl();flush()};
 au.onseek=()=>{lastT=-1};
 au.onloadedmetadata=()=>{if(/^data:/.test(au.getAttribute('src')||''))useData=true;if(pendSeek>0){const p=pendSeek;pendSeek=0;try{au.currentTime=p}catch(e){}}};
 au.onerror=()=>{const src=au.getAttribute('src');if(!src)return;const c=au.error?au.error.code:0;const t=tracks[cur];
- if(t&&t.online){
+ if(t&&t.online){if(t.svc==='dz')t.pvAt=0;
   /* одна повторная попытка без CORS: звук пойдёт, но эквалайзер для этого трека не применится */
   if(navigator.onLine&&!noCors.has(t.id)){noCors.add(t.id);delete urls[t.id];play(cur,{keep:true});return}
-  console.error('Online audio error: code',c);au.pause();toast(navigator.onLine?'Трек сейчас недоступен на Audius':'Нет интернета: онлайн-трек не загрузится');drawCtl();return}
+  console.error('Online audio error: code',c);au.pause();toast(navigator.onLine?(t.svc==='dz'?'Превью сейчас недоступно на Deezer':'Трек сейчас недоступен на Audius'):'Нет интернета: онлайн-трек не загрузится');drawCtl();return}
  if(t&&c>=3){
   if(/^blob:/.test(src)&&!tried.has(t.id)){tried.add(t.id);waPlay(t);return}
   if(!t.play&&!MIDI.test((t.blob&&t.blob.name)||'')&&!conv.has(t.id)){conv.add(t.id);transcode(t);return}
@@ -1155,7 +1161,7 @@ function drawPlayer(){
  const t=tracks[cur],vn=$('#vinyl'),vl=$('#vlab');$('#player').classList.toggle('vin',vinyl);
  if(!t){$('#pTitle').textContent='Выберите трек';$('#pArtist').textContent='Добавьте музыку из файлов';$('#pAlbum').textContent='Локальная библиотека';$('#cover').style.background='transparent';$('#cart').hidden=true;$('#cbg').style.backgroundImage='linear-gradient(135deg,#3a3d4a,#15161a)';$('#cbg').classList.add('on');$('#big').textContent='♪';$('#big').style.display=vinyl?'none':'';vn.hidden=!vinyl;vl.style.background='linear-gradient(135deg,#6a6f8a,#2a2c3c)';drawBadges();return}
  setTitle(t.title);$('#pArtist').textContent=t.artist;$('#pArtist').classList.toggle('lnk',!!(t.online&&t.artistId));mediaMeta(t);
- $('#pAlbum').textContent=(curQ?'Из очереди':ctxName())+(t.online?' · Audius, онлайн':' · офлайн');
+ $('#pAlbum').textContent=(curQ?'Из очереди':ctxName())+(t.online?(t.svc==='dz'?' · Deezer, превью 30 с':' · Audius, онлайн'):' · офлайн');
  const cv=$('#cover'),im=t.cover||t.art,ci=$('#cart'),cb=$('#cbg');cv.style.background='transparent';
  if(im){ci.onload=()=>{ci.style.setProperty('--ar',1);ci.hidden=vinyl};ci.src=im;if(vinyl)ci.hidden=true;cb.style.backgroundImage='url("'+im+'")';cb.classList.add('on');$('#big').style.display='none'}
  else{ci.hidden=true;ci.removeAttribute('src');cb.style.backgroundImage=grad(t);cb.classList.add('on');$('#big').style.display=vinyl?'none':'';$('#big').textContent=(t.title[0]||'♪').toUpperCase()}
@@ -1495,13 +1501,14 @@ function trackMenu(t,inPlayer){if(!t)return;const pl=inPlayer?null:curPl();
   !inPlayer&&{icon:I.pnext,label:'Играть следующим',act:()=>qNext(t)},
   !inPlayer&&{icon:I.qend,label:'Добавить в очередь',act:()=>qAdd(t)},
   t.eph&&{icon:I.plus,label:'Добавить в мою музыку',hint:'Слушать онлайн из библиотеки',act:()=>keep(t)},
-  t.online&&t.artistId&&{icon:I.user,label:'Исполнитель: '+t.artist,act:()=>openArtist({id:t.artistId,name:t.artist,handle:t.handle||'',pic:''})},
+  t.svc==='dz'&&{icon:I.ext,label:'Слушать полностью',hint:'Яндекс Музыка, VK, SoundCloud, YouTube Music',keep:true,act:()=>fullMenu(t)},
+  t.online&&t.artistId&&{icon:I.user,label:'Исполнитель: '+t.artist,act:()=>openArtist(artOf(t))},
   {icon:I.pladd,label:'Добавить в плейлист',keep:true,act:()=>plPick(t)},
   pl&&{icon:I.minus,label:'Убрать из этого плейлиста',act:()=>{pl.ids=pl.ids.filter(x=>x!==t.id);plSave();render();toast('Убрано из «'+pl.name+'»')}},
   !inPlayer&&{icon:heartSvg(t.fav),label:t.fav?'Убрать из избранного':'В избранное',act:()=>favToggle(t)},
   !t.online&&{icon:I.edit,label:'Изменить название',keep:true,act:()=>editTrack(t)},
   !t.online&&{icon:I.img,label:'Поставить свою обложку',act:()=>{coverT=t;$('#cimg').click()}},
-  t.online&&t.link&&{icon:I.ext,label:'Открыть на Audius',hint:'Страница трека и артиста',act:()=>{try{window.open(t.link,'_blank','noopener')}catch(e){}}},
+  t.svc!=='dz'&&t.online&&t.link&&{icon:I.ext,label:'Открыть на Audius',hint:'Страница трека и артиста',act:()=>{try{window.open(t.link,'_blank','noopener')}catch(e){}}},
   t.online?(t.eph?null:{icon:I.trash,label:'Убрать из моей музыки',hint:'В каталоге трек останется',danger:true,act:()=>unsave(t)}):{icon:I.trash,label:'Удалить из библиотеки',danger:true,keep:true,act:b=>sure(b,()=>removeTrack(t))}
  ]})}
 function playerMenu(){const t=tracks[cur];if(t){trackMenu(t,true);return}
@@ -1587,12 +1594,13 @@ function drawBadges(){const b=$('#pbd');let key='',h='';
  const st=fading?'Затихает'+(sleepAt?' · '+sl:''):(sl||'Таймер сна');
  key+=sk;h+='<button type="button" data-b="sleep" class="sl sl-'+sk+'" aria-label="Таймер сна">'+I.moon+'<span id="pbS">'+st+'</span></button>';
  if(rate!==1){key+='r'+rate;h+='<button type="button" data-b="rate" aria-label="Скорость">'+I.speed+'<span>'+rateTxt(rate)+'</span></button>'}
+ const ct=tracks[cur];if(ct&&ct.svc==='dz'){key+='dz';h+='<button type="button" data-b="full" aria-label="Слушать полностью">'+I.ext+'<span>Превью 30 с · полностью</span></button>'}
  if(queue.length){key+='q'+queue.length;h+='<button type="button" data-b="queue">'+I.queue+'<span>В очереди: '+queue.length+'</span></button>'}
  if(b._k!==key){b._k=key;b.innerHTML=h}else{const s=$('#pbS');if(s&&s.textContent!==st)s.textContent=st}
  $('#qBtn').dataset.n=queue.length||''}
-$('#pbd').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;({sleep:sleepMenu,rate:rateMenu,queue:openQueue})[b.dataset.b]()};
+$('#pbd').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;({sleep:sleepMenu,rate:rateMenu,queue:openQueue,full:()=>fullMenu(tracks[cur])})[b.dataset.b]()};
 $('#qBtn').onclick=openQueue;$('#moreBtn').onclick=playerMenu;
-$('#pArtist').onclick=()=>{const t=tracks[cur];if(t&&t.online&&t.artistId)openArtist({id:t.artistId,name:t.artist,handle:t.handle||'',pic:''})};
+$('#pArtist').onclick=()=>{const t=tracks[cur];if(t&&t.online&&t.artistId)openArtist(artOf(t))};
 /* ---------- громкость и перемотка ---------- */
 let preMute=null;
 function setVol(v){v=Math.max(0,Math.min(1,Math.round(v*100)/100));au.volume=v;$('#vol').value=v;try{localStorage.setItem('vol',String(v))}catch(_){}}
@@ -1734,11 +1742,11 @@ new MutationObserver(()=>{if($('#stage').dataset.view!=='lib')return;const r=$('
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
 addEventListener('pagehide',flush);
 
-/* ================= v4: каталог Audius — открытая музыка, слушается онлайн ================= */
-/* Чтение API Audius бесплатное и без ключа. Звук не сохраняется на устройство: в «Мою музыку» попадает только ссылка на трек. */
-const AU='https://api.audius.co/v1',APP='playerofic';
+/* ================= v5: каталог — Deezer (все артисты, превью 30 с) + Audius (целиком) ================= */
+/* Audius: чтение API бесплатное и без ключа. Deezer: публичный API без ключа, ответы через JSONP (CORS он не отдаёт). */
+const AU='https://api.audius.co/v1',APP='playerofic',DZ='https://api.deezer.com';
 function streamUrl(t){return AU+'/tracks/'+encodeURIComponent(t.aid)+'/stream?app_name='+APP}
-const apiC=new Map(),arr=d=>Array.isArray(d)?d:[];
+const apiC=new Map(),arr=d=>Array.isArray(d)?d:[],sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function api(path,params,ttl){
  const u=new URL(AU+path);u.searchParams.set('app_name',APP);
  for(const k in params||{})if(params[k]!==undefined&&params[k]!==null)u.searchParams.set(k,params[k]);
@@ -1747,64 +1755,134 @@ async function api(path,params,ttl){
  try{const r=await fetch(key,{signal:ctl.signal});if(!r.ok){const x=new Error('HTTP '+r.status);x.status=r.status;throw x}
   const j=await r.json(),d=j&&j.data!==undefined?j.data:null;apiC.set(key,{t:Date.now(),d});return d}
  finally{clearTimeout(tm)}}
+/* Deezer через JSONP; при «Quota limit exceeded» (50 запросов за 5 с) ждём и повторяем */
+let jpN=0;
+function jsonp(url){return new Promise((res,rej)=>{
+ const cb='__dz'+(++jpN)+Date.now().toString(36),s=document.createElement('script');let fin=false;
+ const done=()=>{fin=true;clearTimeout(tm);window[cb]=()=>{};setTimeout(()=>{try{delete window[cb]}catch(e){}},60000);s.remove()};
+ const tm=setTimeout(()=>{if(!fin){done();rej(new Error('timeout'))}},15000);
+ window[cb]=d=>{if(fin)return;done();res(d)};
+ s.onerror=()=>{if(!fin){done();rej(new Error('network'))}};
+ s.src=url+(url.includes('?')?'&':'?')+'output=jsonp&callback='+cb;s.referrerPolicy='no-referrer';document.head.appendChild(s)})}
+async function dz(path,params,ttl){
+ const u=new URL(DZ+path);for(const k in params||{})if(params[k]!==undefined&&params[k]!==null)u.searchParams.set(k,params[k]);
+ const key=u.href,c=apiC.get(key);if(ttl!==0&&c&&Date.now()-c.t<(ttl||6e5))return c.d;
+ for(let a=0;;a++){const d=await jsonp(key);
+  if(d&&d.error){if(d.error.code===4&&a<3){await sleep(1500*(a+1));continue}const e=new Error('Deezer: '+(d.error.message||'error'));e.code=d.error.code;throw e}
+  apiC.set(key,{t:Date.now(),d});return d}}
+async function pool(fns,n){const out=new Array(fns.length);let i=0;
+ await Promise.all(Array.from({length:Math.min(n,fns.length)},async()=>{while(i<fns.length){const k=i++;out[k]=await fns[k]()}}));return out}
+const dS=s=>Date.parse(s||'')||0;
+/* Audius → трек плеера */
 const okT=x=>x&&x.id&&!x.is_delete&&x.is_streamable!==false&&!x.is_stream_gated&&x.is_available!==false;
 const pic=(o,big)=>{if(!o||typeof o!=='object')return'';const v=(big?o['480x480']||o['1000x1000']:o['150x150'])||o['480x480']||o['150x150']||o['1000x1000'];return typeof v==='string'?v:''};
-const dOf=x=>Date.parse(x.release_date||x.created_at||'')||0;
-const uOf=x=>({id:String(x.id),name:x.name||x.handle||'Без имени',handle:x.handle||'',pic:pic(x.profile_picture),fc:+x.follower_count||0,tc:+x.track_count||0,ver:!!x.is_verified});
+const dOf=x=>dS(x.release_date||x.created_at);
+const uOf=x=>({s:'au',id:String(x.id),name:x.name||x.handle||'Без имени',handle:x.handle||'',pic:pic(x.profile_picture),fc:+x.follower_count||0,tc:+x.track_count||0,ver:!!x.is_verified});
 function fromAu(x){const id='au:'+x.id;let t=tracks.find(y=>y.id===id);const a=x.artwork,u=x.user||{};
  if(t){if(!t.art&&a){t.art=pic(a,true);t.thumb=pic(a)}return t}
  const pl=x.permalink||'';
- t={id,eph:true,online:true,aid:String(x.id),title:x.title||'Без названия',artist:u.name||u.handle||'Audius',artistId:String(u.id||x.user_id||''),handle:u.handle||'',
+ t={id,eph:true,online:true,svc:'au',aid:String(x.id),title:x.title||'Без названия',artist:u.name||u.handle||'Audius',artistId:String(u.id||x.user_id||''),handle:u.handle||'',
   art:pic(a,true),thumb:pic(a),dur:+x.duration||0,date:dOf(x),link:pl?(/^https?:/i.test(pl)?pl:'https://audius.co'+(pl[0]==='/'?'':'/')+pl):'',genre:x.genre||'',fav:false,added:0};
  tracks.push(t);return t}
+/* Deezer → трек плеера (играет 30-секундное превью; ссылка на превью временная, обновляется перед игрой) */
+const okDz=x=>x&&x.id&&x.readable!==false&&typeof x.preview==='string'&&!!x.preview;
+const dzU=x=>({s:'dz',id:String(x.id),name:x.name||'Без имени',handle:'',pic:x.picture_medium||x.picture_small||x.picture||'',fc:+x.nb_fan||0,tc:0,alb:+x.nb_album||0,ver:false});
+function fromDz(x,alb){const id='dz:'+x.id;let t=tracks.find(y=>y.id===id);
+ if(t){if(x.preview){t.pv=x.preview;t.pvAt=Date.now()}return t}
+ const al=x.album||alb||{},ar=x.artist||(alb&&alb.artist)||{};
+ t={id,eph:true,online:true,svc:'dz',aid:String(x.id),title:x.title||'Без названия',artist:ar.name||'Неизвестный исполнитель',artistId:String(ar.id||''),handle:'',
+  art:al.cover_big||al.cover_xl||al.cover_medium||'',thumb:al.cover_medium||al.cover_small||'',dur:30,full:+x.duration||0,date:dS(al.release_date||x.release_date),alb:al.id?String(al.id):'',
+  link:x.link||('https://www.deezer.com/track/'+x.id),genre:'',pv:x.preview,pvAt:Date.now(),fav:false,added:0};
+ tracks.push(t);return t}
+async function dzFresh(t){const d=await dz('/track/'+encodeURIComponent(t.aid),null,0);if(!d||!d.preview)throw new Error('нет превью');t.pv=d.preview;t.pvAt=Date.now();return t.pv}
 /* «Моя музыка» для онлайн-треков: храним только описание и ссылку */
-function keep(t,quiet){if(!t||!t.eph)return;t.eph=false;t.added=Date.now();put(t);render();if(!quiet)toast('«'+t.title+'» в вашей музыке. Играет при интернете')}
+function keep(t,quiet){if(!t||!t.eph)return;t.eph=false;t.added=Date.now();put(t);render();if(!quiet)toast('«'+t.title+'» в вашей музыке'+(t.svc==='dz'?' (превью 30 с)':'. Играет при интернете'))}
 function unsave(t){if(!t||t.eph)return;t.eph=true;t.fav=false;rm(t.id);pls.forEach(p=>{p.ids=p.ids.filter(x=>x!==t.id)});plSave();favSave();render();toast('Убрано из вашей музыки')}
-/* убираем из памяти временные треки, которые уже нигде не нужны */
 function prune(){const ks=new Set();(cd.items||[]).concat(onlineCtx).forEach(t=>ks.add(t.id));const c=tracks[cur];if(c)ks.add(c.id);queue.forEach(id=>ks.add(id));
  if(!tracks.some(t=>t.eph&&!ks.has(t.id)))return;tracks=tracks.filter(t=>!t.eph||ks.has(t.id));cur=c?tracks.indexOf(c):-1}
-/* подписки на исполнителей */
-let follows=LS.get('follows',[]);if(!Array.isArray(follows))follows=[];follows=follows.filter(f=>f&&typeof f.id==='string'&&typeof f.name==='string');
+/* «Слушать полностью»: ссылки на сервисы, где трек есть целиком */
+function fullMenu(t){if(!t)return;const q=encodeURIComponent(t.artist+' '+t.title),go=u=>()=>{try{window.open(u,'_blank','noopener')}catch(e){}};
+ sheet({title:'Слушать полностью',sub:t.artist+' — '+t.title,thumb:thS(t),items:[
+  {icon:I.ext,label:'Яндекс Музыка',act:go('https://music.yandex.ru/search?text='+q)},
+  {icon:I.ext,label:'VK Музыка',act:go('https://vk.com/audio?q='+q)},
+  {icon:I.ext,label:'SoundCloud',act:go('https://soundcloud.com/search/sounds?q='+q)},
+  {icon:I.ext,label:'YouTube Music',act:go('https://music.youtube.com/search?q='+q)},
+  t.svc==='dz'&&t.link&&{icon:I.ext,label:'Deezer',act:go(t.link)},
+  t.svc==='au'&&t.link&&{icon:I.ext,label:'Audius',act:go(t.link)}]})}
+/* подписки на исполнителей (s: 'dz' — Deezer, 'au' — Audius) */
+let follows=LS.get('follows',[]);if(!Array.isArray(follows))follows=[];
+follows=follows.filter(f=>f&&typeof f.id==='string'&&typeof f.name==='string').map(f=>Object.assign({},f,{s:f.s==='dz'?'dz':'au'}));
 let catSeen=+LS.get('catSeen',0)||0,catTok=0,catT=0;
-const isF=id=>follows.some(f=>f.id===id);
+const isF=u=>!!u&&follows.some(f=>f.s===(u.s||'au')&&f.id===u.id);
 const cv={t:'top',q:'',artist:null};{const s=LS.get('ctab',follows.length?'new':'top');cv.t=/^(new|top|art)$/.test(s)?s:'top'}
-function followToggle(u){if(!u||!u.id)return;
- if(isF(u.id)){follows=follows.filter(f=>f.id!==u.id);toast('Вы отписались: '+u.name)}
- else{follows.unshift({id:u.id,name:u.name,handle:u.handle||'',pic:u.pic||''});if(!catSeen){catSeen=Date.now();LS.set('catSeen',catSeen)}toast('Подписка на '+u.name+'. Новые треки появятся в «Новинках»')}
+function followToggle(u){if(!u||!u.id)return;const s=u.s||'au';
+ if(isF(u)){follows=follows.filter(f=>!(f.s===s&&f.id===u.id));toast('Вы отписались: '+u.name)}
+ else{follows.unshift({s,id:u.id,name:u.name,handle:u.handle||'',pic:u.pic||''});if(!catSeen){catSeen=Date.now();LS.set('catSeen',catSeen)}toast('Подписка на '+u.name+'. Новые релизы появятся в «Новинках»')}
  LS.set('follows',follows);LS.set('catChk',0);buzz(8);catPaint()}
-function setDot(n){const d=$('#catDot');if(d)d.classList.toggle('on',n>0);const b=document.querySelector('#srcTabs [data-src=online]');if(b)b.setAttribute('aria-label',n>0?'Каталог, новых треков: '+n:'Каталог')}
+function setDot(n){const d=$('#catDot');if(d)d.classList.toggle('on',n>0);const b=document.querySelector('#srcTabs [data-src=online]');if(b)b.setAttribute('aria-label',n>0?'Каталог, новых релизов: '+n:'Каталог')}
 /* загрузка данных */
 async function trendRaw(){return arr(await api('/tracks/trending',{time:'week',limit:50},18e5))}
 async function artistTracks(id,n){let d;
  try{d=await api('/users/'+encodeURIComponent(id)+'/tracks',{limit:n,sort:'date'})}
  catch(e){if(e.status!==400)throw e;d=await api('/users/'+encodeURIComponent(id)+'/tracks',{limit:n})}
  return arr(d).filter(okT).sort((x,y)=>dOf(y)-dOf(x))}
-async function newRaw(){let bad=0;const fs=follows.slice(0,40);
- const lists=await Promise.all(fs.map(f=>artistTracks(f.id,10).catch(()=>{bad++;return[]})));
- if(fs.length&&bad===fs.length)throw new Error('all failed');
- const seen=new Set(),out=[];lists.flat().sort((x,y)=>dOf(y)-dOf(x)).forEach(x=>{if(!seen.has(x.id)){seen.add(x.id);out.push(x)}});return out.slice(0,80)}
-async function loadTop(){return{items:(await trendRaw()).filter(okT).slice(0,50).map(fromAu)}}
-async function loadSearch(s){const[us,ts]=await Promise.all([api('/users/search',{query:s,limit:6}).then(arr).catch(()=>[]),api('/tracks/search',{query:s,limit:40}).then(arr)]);
- return{users:us.filter(x=>x&&x.id&&!x.is_deactivated).slice(0,5).map(uOf),items:ts.filter(okT).slice(0,40).map(fromAu)}}
-async function loadArtist(a){const[info,ts]=await Promise.all([api('/users/'+encodeURIComponent(a.id),null,18e5).catch(()=>null),artistTracks(a.id,50)]);
- return{artist:info&&info.id?uOf(info):a,items:ts.map(fromAu)}}
-async function loadNew(){if(!follows.length)return{items:[]};const raw=await newRaw(),prev=catSeen;
- catSeen=Date.now();LS.set('catSeen',catSeen);LS.set('catNew',0);setDot(0);return{items:raw.map(fromAu),prev}}
-async function loadArt(){const users=follows.map(f=>({id:f.id,name:f.name,handle:f.handle,pic:f.pic,fc:0,tc:0,ver:false})),sugg=[];
- try{const seen=new Set(follows.map(f=>f.id));(await trendRaw()).forEach(x=>{const u=x&&x.user;if(u&&u.id&&!seen.has(String(u.id))&&sugg.length<12){seen.add(String(u.id));sugg.push(uOf(u))}})}
- catch(e){if(!users.length)throw e}
+/* свежее у подписок: для Deezer — альбомы и синглы, для Audius — треки. Ключи: dza:<альбом>, au:<трек> */
+async function freshRaw(){
+ const fd=follows.filter(f=>f.s==='dz').slice(0,40),fa=follows.filter(f=>f.s==='au').slice(0,40);let bad=0;
+ const [dl,al]=await Promise.all([
+  pool(fd.map(f=>()=>dz('/artist/'+encodeURIComponent(f.id)+'/albums',{limit:6},9e5).then(d=>arr(d&&d.data).filter(a=>a&&a.id)).catch(()=>{bad++;return[]})),4),
+  Promise.all(fa.map(f=>artistTracks(f.id,10).catch(()=>{bad++;return[]})))]);
+ if(follows.length&&bad>=fd.length+fa.length)throw new Error('all failed');
+ const seen=new Set(),albums=[],auT=[];
+ dl.flat().sort((x,y)=>dS(y.release_date)-dS(x.release_date)).forEach(a=>{if(!seen.has(a.id)){seen.add(a.id);albums.push(a)}});
+ al.flat().sort((x,y)=>dOf(y)-dOf(x)).forEach(x=>{if(!seen.has('au'+x.id)){seen.add('au'+x.id);auT.push(x)}});
+ return{albums:albums.slice(0,60),auT:auT.slice(0,60)}}
+const freshKeys=r=>r.albums.map(a=>['dza:'+a.id,dS(a.release_date)]).concat(r.auT.map(x=>['au:'+x.id,dOf(x)]));
+function countNew(r){const ids=new Set(LS.get('catIds',[])),lim=catSeen-864e5;return freshKeys(r).filter(([k,d])=>d>lim&&!ids.has(k)).length}
+async function loadTop(){const[dc,ar]=await Promise.all([dz('/chart/0/tracks',{limit:30},18e5).then(d=>arr(d&&d.data)).catch(()=>null),trendRaw().catch(()=>null)]);
+ if(!dc&&!ar)throw new Error('both failed');const a=(dc||[]).filter(okDz).map(x=>fromDz(x)),b=(ar||[]).filter(okT).slice(0,30).map(fromAu);
+ return{items:a.concat(b),nDz:a.length}}
+async function loadSearch(s){const[dA,dT,aU,aT]=await Promise.all([
+  dz('/search/artist',{q:s,limit:6}).then(d=>arr(d&&d.data)).catch(()=>null),dz('/search/track',{q:s,limit:30}).then(d=>arr(d&&d.data)).catch(()=>null),
+  api('/users/search',{query:s,limit:6}).then(arr).catch(()=>null),api('/tracks/search',{query:s,limit:20}).then(arr).catch(()=>null)]);
+ if(dT===null&&aT===null&&dA===null&&aU===null)throw new Error('both failed');
+ const a=(dT||[]).filter(okDz).slice(0,30).map(x=>fromDz(x)),b=(aT||[]).filter(okT).slice(0,20).map(fromAu);
+ return{users:(dA||[]).filter(x=>x&&x.id).slice(0,5).map(dzU).concat((aU||[]).filter(x=>x&&x.id&&!x.is_deactivated).slice(0,3).map(uOf)),items:a.concat(b),nDz:a.length}}
+async function loadArtist(a){
+ if(a.s==='dz'){const id=encodeURIComponent(a.id);
+  const[info,top,albs]=await Promise.all([dz('/artist/'+id,null,18e5).catch(()=>null),dz('/artist/'+id+'/top',{limit:30}).then(d=>arr(d&&d.data)),dz('/artist/'+id+'/albums',{limit:50}).then(d=>arr(d&&d.data)).catch(()=>[])]);
+  const last=albs.filter(x=>x&&x.id&&Date.now()-dS(x.release_date)<365*864e5).sort((x,y)=>dS(y.release_date)-dS(x.release_date)).slice(0,2);
+  const full=await Promise.all(last.map(x=>dz('/album/'+x.id,null,18e5).catch(()=>null)));
+  const nw=[];full.forEach(A=>{if(A&&A.tracks)arr(A.tracks.data).filter(okDz).forEach(x=>nw.push(fromDz(x,A)))});
+  const have=new Set(nw.map(t=>t.id)),tp=top.filter(okDz).map(x=>fromDz(x)).filter(t=>!have.has(t.id));
+  return{artist:info&&info.id?dzU(info):a,items:nw.concat(tp),nNew:nw.length}}
+ const[info,ts]=await Promise.all([api('/users/'+encodeURIComponent(a.id),null,18e5).catch(()=>null),artistTracks(a.id,50)]);
+ return{artist:info&&info.id?uOf(info):a,items:ts.map(fromAu),nNew:ts.length}}
+async function loadNew(){if(!follows.length)return{items:[]};
+ const r=await freshRaw(),ids=new Set(LS.get('catIds',[])),lim=catSeen-864e5,fresh=new Set();
+ freshKeys(r).forEach(([k,d])=>{if(catSeen&&d>lim&&!ids.has(k))fresh.add(k)});
+ const full=await pool(r.albums.slice(0,10).map(a=>()=>dz('/album/'+a.id,null,18e5).catch(()=>null)),4),items=[];
+ full.forEach(A=>{if(A&&A.tracks)arr(A.tracks.data).filter(okDz).forEach(x=>items.push(fromDz(x,A)))});
+ r.auT.forEach(x=>items.push(fromAu(x)));items.sort((x,y)=>y.date-x.date);
+ LS.set('catIds',freshKeys(r).map(x=>x[0]).concat([...ids]).slice(0,800));catSeen=Date.now();LS.set('catSeen',catSeen);LS.set('catNew',0);setDot(0);
+ return{items:items.slice(0,120),fresh}}
+async function loadArt(){const users=follows.map(f=>({s:f.s,id:f.id,name:f.name,handle:f.handle,pic:f.pic,fc:0,tc:0,ver:false})),sugg=[],seen=new Set(follows.map(f=>f.s+f.id));
+ const[da,ar]=await Promise.all([dz('/chart/0/artists',{limit:12},18e5).then(d=>arr(d&&d.data)).catch(()=>null),trendRaw().catch(()=>null)]);
+ if(!da&&!ar&&!users.length)throw new Error('both failed');
+ (da||[]).forEach(x=>{if(x&&x.id&&!seen.has('dz'+x.id)&&sugg.length<10){seen.add('dz'+x.id);sugg.push(dzU(x))}});
+ (ar||[]).forEach(x=>{const u=x&&x.user;if(u&&u.id&&!seen.has('au'+u.id)&&sugg.length<16){seen.add('au'+u.id);sugg.push(uOf(u))}});
  return{users:users.concat(sugg),nf:users.length}}
 async function catLoad(){const tok=++catTok,k=cv.artist?'artist':cv.q?'search':cv.t,L=$('#clist');
  if(!navigator.onLine){cd={kind:'off',items:[],users:[]};catPaint();return}
  cd={kind:k,loading:true,items:[],users:[]};catPaint();L.scrollTop=0;
  try{const r=k==='artist'?await loadArtist(cv.artist):k==='search'?await loadSearch(cv.q):k==='new'?await loadNew():k==='art'?await loadArt():await loadTop();
   if(tok!==catTok)return;cd=Object.assign({kind:k,items:[],users:[]},r)}
- catch(e){if(tok!==catTok)return;console.error('Audius:',e);cd={kind:k,items:[],users:[],err:navigator.onLine?'Audius сейчас не отвечает. Попробуйте ещё раз чуть позже.':'Похоже, пропал интернет.'}}
+ catch(e){if(tok!==catTok)return;console.error('Catalog:',e);cd={kind:k,items:[],users:[],err:navigator.onLine?'Сервис сейчас не отвечает. Попробуйте ещё раз чуть позже.':'Похоже, пропал интернет.'}}
  prune();catPaint();L.scrollTop=0}
 async function checkNew(force){if(!follows.length||!navigator.onLine)return;const now=Date.now();
  if(!force&&now-(+LS.get('catChk',0)||0)<2*36e5){setDot(+LS.get('catNew',0)||0);return}
- try{const raw=await newRaw();LS.set('catChk',now);const n=raw.filter(x=>dOf(x)>catSeen).length;LS.set('catNew',n);setDot(n);
-  if(n&&!(src==='online'&&cv.t==='new'&&!cv.q&&!cv.artist))toast('Новые треки от ваших исполнителей: '+n)}catch(e){console.warn('checkNew:',e)}}
+ try{const r=await freshRaw();LS.set('catChk',now);const n=countNew(r);LS.set('catNew',n);setDot(n);
+  if(n&&!(src==='online'&&cv.t==='new'&&!cv.q&&!cv.artist))toast('Новые релизы у ваших исполнителей: '+n)}catch(e){console.warn('checkNew:',e)}}
 addEventListener('online',()=>{checkNew();if(src==='online'&&(cd.kind==='off'||cd.err))catLoad()});
 /* отрисовка каталога */
 const cssU=u=>"url('"+String(u).replace(/[\s'"()\\]/g,c=>encodeURIComponent(c))+"')";
@@ -1816,25 +1894,28 @@ function ago(ts){if(!ts)return'';const d=Math.floor((Date.now()-ts)/864e5);
  try{const x=new Date(ts);return x.toLocaleDateString('ru-RU',x.getFullYear()===new Date().getFullYear()?{day:'numeric',month:'short'}:{month:'short',year:'numeric'})}catch(e){return''}}
 const avBg=(p,name,h)=>p?'center/cover '+cssU(p):grad({title:name||'',artist:h||''});
 const emptyH=(b,x,btn,act)=>'<div class="empty"><b>'+esc(b)+'</b>'+esc(x)+(btn?'<br><button type="button" data-act="'+act+'">'+esc(btn)+'</button>':'')+'</div>';
-function rowT(t,k,right){const i=tracks.indexOf(t),th=t.thumb;
+const svcTag=s=>s==='dz'?'Deezer':'Audius';
+function rowT(t,k,right,mark){const i=tracks.indexOf(t),th=t.thumb;
  return'<div class="row'+(i>=0&&i===cur?' cur':'')+'" data-ti="'+k+'" role="button" tabindex="0" aria-label="'+esc(t.title)+', '+esc(t.artist)+'">'+
   '<div class="th" style="background:'+(th?'center/cover '+cssU(th):grad(t))+'">'+(th?'':'<span>'+esc((t.title[0]||'♪').toUpperCase())+'</span>')+'<span class="eqb"><i></i><i></i><i></i></span></div>'+
-  '<div class="meta"><div class="t">'+esc(t.title)+'</div><div class="a">'+esc(t.artist)+(t.genre?' · '+esc(t.genre):'')+'</div></div>'+
+  '<div class="meta"><div class="t">'+(mark?'<span class="nw">●</span>':'')+esc(t.title)+'</div><div class="a">'+esc(t.artist)+(t.svc==='dz'?' · <span class="pv">превью</span>':t.genre?' · '+esc(t.genre):'')+'</div></div>'+
   (right?'<span class="dur">'+esc(right)+'</span>':'')+
   '<button class="ib cadd'+(t.eph?'':' on')+'" data-add="'+k+'" aria-label="'+(t.eph?'Добавить в мою музыку':'Уже в вашей музыке')+'">'+(t.eph?I.plus:I.check)+'</button>'+
   '<button class="ib" data-tm="'+k+'" aria-label="Меню трека" aria-haspopup="dialog">'+I.more+'</button></div>'}
-function rowU(u,k){const f=isF(u.id);
+function rowU(u,k){const f=isF(u);
  return'<div class="row" data-u="'+k+'" role="button" tabindex="0" aria-label="Исполнитель '+esc(u.name)+'">'+
   '<div class="th rd" style="background:'+avBg(u.pic,u.name,u.handle)+'">'+(u.pic?'':'<span>'+esc((u.name[0]||'?').toUpperCase())+'</span>')+'</div>'+
-  '<div class="meta"><div class="t">'+esc(u.name)+(u.ver?' ✓':'')+'</div><div class="a">'+[u.handle?'@'+esc(u.handle):'',u.fc?subs(u.fc):''].filter(Boolean).join(' · ')+'</div></div>'+
+  '<div class="meta"><div class="t">'+esc(u.name)+(u.ver?' ✓':'')+'</div><div class="a">'+[svcTag(u.s),u.handle?'@'+esc(u.handle):'',u.fc?subs(u.fc):''].filter(Boolean).join(' · ')+'</div></div>'+
   '<button type="button" class="fo'+(f?' on':'')+'" data-fo="'+k+'">'+(f?'Вы подписаны':'Подписаться')+'</button></div>'}
-function artistHead(a){const f=isF(a.id);
+function artistHead(a){const f=isF(a);
  return'<div class="ahd"><div class="av" style="background:'+avBg(a.pic,a.name,a.handle)+'">'+(a.pic?'':esc((a.name[0]||'?').toUpperCase()))+'</div><div class="ai">'+
-  '<h2>'+esc(a.name)+(a.ver?' ✓':'')+'</h2><div class="as">'+[a.handle?'@'+esc(a.handle):'',a.fc?subs(a.fc):'',a.tc?nTr(a.tc):''].filter(Boolean).join(' · ')+'</div>'+
+  '<h2>'+esc(a.name)+(a.ver?' ✓':'')+'</h2><div class="as">'+[a.s==='dz'?'Deezer · превью 30 с':'Audius · целиком',a.handle?'@'+esc(a.handle):'',a.fc?subs(a.fc):'',a.alb?a.alb+' '+plural(a.alb,'релиз','релиза','релизов'):'',a.tc?nTr(a.tc):''].filter(Boolean).join(' · ')+'</div>'+
   '<div class="ab"><button type="button" class="pill on" data-act="playall">Слушать</button><button type="button" class="pill" data-act="shuf">Перемешать</button><button type="button" class="fo'+(f?' on':'')+'" data-fo="a">'+(f?'Вы подписаны':'Подписаться')+'</button></div></div></div>'}
+const rowsT=(it,a,b,right,mark)=>it.slice(a,b).map((t,j)=>rowT(t,a+j,right(t),mark&&mark(t))).join('');
 function catPaint(){const L=$('#clist');if(!L)return;
  document.querySelectorAll('#ctab button').forEach(b=>{const on=!cv.q&&!cv.artist&&b.dataset.t===cv.t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
- const k=cd.kind,it=cd.items||[],us=cd.users||[];let h='';
+ const k=cd.kind,it=cd.items||[],us=cd.users||[],nD=cd.nDz||0;let h='';
+ const full=t=>fmt(t.full||t.dur);
  if(cv.artist)h+='<div class="cbar"><button type="button" class="glass" data-act="back" aria-label="Назад">'+I.left+'</button><span>'+(cv.q?'К результатам поиска':'Назад')+'</span></div>';
  if(k==='off'){L.innerHTML=h+emptyH('Нет интернета','Каталог работает только онлайн. Ваша музыка в разделе «Моя музыка» играет и без сети.','Повторить','retry');return}
  if(k==='artist'&&(cd.artist||cv.artist))h+=artistHead(cd.artist||cv.artist);
@@ -1842,19 +1923,26 @@ function catPaint(){const L=$('#clist');if(!L)return;
  if(cd.err){L.innerHTML=h+emptyH('Не получилось загрузить',cd.err,'Повторить','retry');return}
  if(k==='search'){
   if(us.length)h+='<div class="chd">Исполнители</div>'+us.map(rowU).join('');
-  if(it.length)h+='<div class="chd">Треки</div>'+it.map((t,j)=>rowT(t,j,fmt(t.dur))).join('');
-  if(!us.length&&!it.length)h+=emptyH('Ничего не нашлось','По запросу «'+cv.q+'» в Audius пусто. Попробуйте написать иначе или латиницей.')}
- else if(k==='top'){h+=it.length?'<div class="chd">Популярное за неделю</div>'+it.map((t,j)=>rowT(t,j,fmt(t.dur))).join(''):emptyH('Пока пусто','Audius не прислал список популярного.','Повторить','retry')}
+  if(nD)h+='<div class="chd">Треки · превью 30 с</div>'+rowsT(it,0,nD,full);
+  if(it.length>nD)h+='<div class="chd">Целиком на Audius</div>'+rowsT(it,nD,it.length,full);
+  if(!us.length&&!it.length)h+=emptyH('Ничего не нашлось','По запросу «'+cv.q+'» ничего нет. Попробуйте написать иначе или латиницей.')}
+ else if(k==='top'){
+  if(nD)h+='<div class="chd">Чарт Deezer · превью 30 с</div>'+rowsT(it,0,nD,full);
+  if(it.length>nD)h+='<div class="chd">Audius за неделю · целиком</div>'+rowsT(it,nD,it.length,full);
+  if(!it.length)h+=emptyH('Пока пусто','Сервисы не прислали список популярного.','Повторить','retry')}
  else if(k==='new'){
-  if(!follows.length)h+=emptyH('Здесь будут новые треки','Найдите исполнителей через поиск или в «Трендах» и нажмите «Подписаться». Их свежие релизы появятся тут, а на вкладке «Каталог» загорится точка.','Смотреть тренды','top');
-  else if(!it.length)h+=emptyH('Пока тихо','У ваших исполнителей пока нет треков.');
-  else h+='<div class="chd">От ваших исполнителей</div>'+it.map((t,j)=>rowT(t,j,(cd.prev&&t.date>cd.prev?'● ':'')+ago(t.date))).join('')}
+  if(!follows.length)h+=emptyH('Здесь будут новые релизы','Найдите исполнителей через поиск и нажмите «Подписаться». Их свежие треки появятся тут, а на вкладке «Каталог» загорится точка.','Найти исполнителя','search');
+  else if(!it.length)h+=emptyH('Пока тихо','У ваших исполнителей пока нет релизов.');
+  else{const fr=cd.fresh||new Set();h+='<div class="chd">От ваших исполнителей</div>'+rowsT(it,0,it.length,t=>ago(t.date),t=>fr.has(t.svc==='dz'?'dza:'+t.alb:t.id))}}
  else if(k==='art'){const nf=cd.nf||0;
   if(nf)h+='<div class="chd">Вы подписаны · '+nf+'</div>'+us.slice(0,nf).map((u,j)=>rowU(u,j)).join('');
-  else h+=emptyH('Вы пока ни на кого не подписаны','Нажмите «Подписаться» у исполнителя, и его новые треки будут собираться в «Новинках».','Найти исполнителя','search');
+  else h+=emptyH('Вы пока ни на кого не подписаны','Нажмите «Подписаться» у исполнителя, и его новые релизы будут собираться в «Новинках».','Найти исполнителя','search');
   if(us.length>nf)h+='<div class="chd">Популярные исполнители</div>'+us.slice(nf).map((u,j)=>rowU(u,j+nf)).join('')}
- else if(k==='artist'){h+=it.length?'<div class="chd">Треки · сначала новые</div>'+it.map((t,j)=>rowT(t,j,ago(t.date)||fmt(t.dur))).join(''):emptyH('Треков нет','У этого исполнителя пока нет доступных для прослушивания треков.')}
- h+='<div class="cnote">Музыка из открытой сети <a href="https://audius.co" target="_blank" rel="noopener noreferrer">Audius</a>. Права принадлежат артистам. Треки каталога играют онлайн.</div>';
+ else if(k==='artist'){const nn=cd.nNew||0,dzA=(cd.artist||cv.artist||{}).s==='dz';
+  if(!it.length)h+=emptyH('Треков нет','У этого исполнителя пока нет доступных треков.');
+  else if(dzA){if(nn)h+='<div class="chd">Новые релизы</div>'+rowsT(it,0,nn,t=>ago(t.date));if(it.length>nn)h+='<div class="chd">Популярное</div>'+rowsT(it,nn,it.length,full)}
+  else h+='<div class="chd">Треки · сначала новые</div>'+rowsT(it,0,it.length,t=>ago(t.date)||fmt(t.dur))}
+ h+='<div class="cnote">Поиск и превью — <a href="https://www.deezer.com" target="_blank" rel="noopener noreferrer">Deezer</a>, полные треки независимых артистов — <a href="https://audius.co" target="_blank" rel="noopener noreferrer">Audius</a>. Права принадлежат правообладателям. Каталог работает онлайн.</div>';
  const st=L.scrollTop;L.innerHTML=h;L.scrollTop=st}
 /* действия */
 function playCat(k){const t=(cd.items||[])[k];if(!t)return;const i=tracks.indexOf(t);if(i<0)return;
@@ -1862,12 +1950,13 @@ function playCat(k){const t=(cd.items||[])[k];if(!t)return;const i=tracks.indexO
  onlineCtx=cd.items.slice();pctx={f:'online',s:'added'};shufIds=[];play(i)}
 function playAllCat(sh){const it=cd.items||[];if(!it.length)return;onlineCtx=it.slice();pctx={f:'online',s:'added'};shuffle=!!sh;shufIds=[];
  const t=sh?it[Math.floor(Math.random()*it.length)]:it[0];play(tracks.indexOf(t));drawCtl()}
+const artOf=t=>({s:t.svc||'au',id:t.artistId,name:t.artist,handle:t.handle||'',pic:''});
 function openArtist(a){if(!a||!a.id)return;setSrc('online');cv.artist=a;if($('#stage').dataset.view==='player')closePlayer();catLoad()}
 function catHome(){cv.q='';cv.artist=null;$('#cq').value='';$('#cqClr').hidden=true;catLoad()}
 function setSrc(s,init){src=s==='online'?'online':'local';$('#lib').dataset.src=src;LS.set('src',src);
  document.querySelectorAll('#srcTabs button').forEach(b=>{const on=b.dataset.src===src;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on))});
  $('#lib h1').textContent=src==='online'?'Каталог':'Моя музыка';
- if(src==='online'){$('#count').innerHTML='Открытая музыка Audius <span>· нужен интернет</span>';if(!cd.kind||cd.kind==='off'||cd.err)catLoad();else catPaint()}
+ if(src==='online'){$('#count').innerHTML='Deezer и Audius <span>· нужен интернет</span>';if(!cd.kind||cd.kind==='off'||cd.err)catLoad();else catPaint()}
  else if(!init)render()}
 $('#srcTabs').onclick=e=>{const b=e.target.closest('[data-src]');if(!b)return;
  if(b.dataset.src==='online'&&src==='online'){if(cv.artist||cv.q)catHome();else $('#clist').scrollTop=0;return}
@@ -1893,9 +1982,9 @@ longPress($('#clist'),'.row[data-ti]',el=>trackMenu((cd.items||[])[+el.dataset.t
 
 /* юридические окна */
 const LEGAL={
-terms:['Пользовательское соглашение','<p>Редакция от 2 декабря 2026 г. Используя плеер, вы соглашаетесь с этими условиями.</p><h5>1. Что это</h5><p>Плеер — бесплатное приложение для прослушивания ваших собственных аудиофайлов на вашем устройстве. Сам плеер музыку не продаёт и не распространяет.</p><h5>1а. Каталог Audius</h5><p>Раздел «Каталог» показывает и воспроизводит треки из открытой музыкальной сети Audius через её публичный API. Треки выкладывают сами артисты, права на них принадлежат артистам, а доступ регулируется правилами Audius. Треки каталога играют онлайн и не скачиваются в память устройства: «Добавить в мою музыку» сохраняет только ссылку. Если артист удалит трек или закроет доступ, он перестанет играть.</p><h5>2. Ваши файлы и авторские права</h5><ul><li>Вы добавляете только те файлы, которыми имеете право пользоваться (купленные, свои, лицензированные или свободные).</li><li>Ответственность за добавленные файлы и за соблюдение авторских прав лежит на вас.</li><li>Плеер не снимает защиту DRM и не скачивает музыку из интернета; треки каталога только слушаются онлайн.</li></ul><h5>3. Хранение данных</h5><p>Файлы хранятся в памяти вашего браузера. Они могут пропасть, если вы очистите данные сайта, браузер удалит их при нехватке места или вы удалите приложение. Храните оригиналы файлов отдельно.</p><h5>4. Без гарантий</h5><p>Плеер предоставляется «как есть». Автор не гарантирует бесперебойную работу, поддержку всех форматов и устройств и не отвечает за потерю файлов или иной ущерб от использования.</p><h5>5. Обновления и изменения</h5><p>Плеер и эти условия могут меняться. Актуальная редакция всегда доступна в настройках плеера.</p><h5>6. Связь</h5><p>Вопросы и жалобы, в том числе от правообладателей, можно отправить автору в Telegram через кнопку «Написать в Telegram» в настройках.</p>'],
-privacy:['Политика конфиденциальности','<p>Редакция от 2 декабря 2026 г.</p><h5>Что мы не делаем</h5><ul><li>Нет регистрации и аккаунтов.</li><li>Мы не собираем ваши персональные данные, не ведём аналитику и не показываем рекламу.</li><li>Ваши файлы, обложки и картинки не загружаются на сервер и не передаются третьим лицам.</li></ul><h5>Что хранится на вашем устройстве</h5><p>В браузере сохраняются ваши треки с обложками, избранное, плейлисты, очередь, место, где вы остановились, громкость, тема, фон библиотеки, настройки эквалайзера и сортировка. Статистика прослушивания считается и хранится только на вашем устройстве и никуда не отправляется. Всё это нужно только для работы плеера и остаётся у вас.</p><h5>Сеть</h5><p>Для загрузки и обновления плеера браузер обращается к сайту, где он размещён (GitHub Pages). Хостинг может вести технические журналы по собственным правилам. После установки плеер работает без интернета.</p><h5>Каталог Audius</h5><p>Когда вы открываете «Каталог», плеер обращается к серверам Audius (api.audius.co и узлам её сети): отправляет поисковые запросы и идентификаторы треков и исполнителей, загружает оттуда обложки и звук. Как и любой сайт, Audius видит ваш IP-адрес и обрабатывает запросы по своим правилам. Прослушивание засчитывается артисту как воспроизведение. Аккаунт Audius не нужен. Ваши подписки и сохранённые треки хранятся только на вашем устройстве. Пока вы не открываете «Каталог» и у вас нет подписок, плеер к Audius не обращается.</p><h5>Обращение в Telegram</h5><p>Если вы пишете автору в Telegram, переписка идёт по правилам Telegram. Автор использует её только для ответа вам.</p><h5>Как удалить данные</h5><p>Удалите трек в библиотеке через меню «⋯» или очистите данные сайта в настройках браузера. Тогда всё, что плеер хранил, будет стёрто. Статистику можно сбросить отдельно в окне «Моя статистика».</p>'],
-help:['Справка','<h5>Как добавить музыку</h5><p>В библиотеке нажмите «Добавить» и выберите файлы. Можно выбрать сразу несколько. На компьютере файлы можно просто перетащить в окно.</p><h5>Из другого приложения</h5><p>Android: установите плеер на главный экран. Потом в Telegram, «Файлах» или браузере нажмите «Поделиться» у аудиофайла и выберите «Плеер» — трек сразу появится в библиотеке. Компьютер: нажмите на аудиофайл правой кнопкой → «Открыть с помощью» → «Плеер». iPhone: нажмите «Поделиться» → «Сохранить в Файлы», затем в плеере «Добавить» и выберите трек.</p><h5>Каталог: найти и слушать исполнителей</h5><p>Внизу библиотеки переключитесь на «Каталог». В поиске найдите исполнителя или трек и нажмите на трек, чтобы слушать. Кнопка «+» добавляет трек в «Мою музыку» (он играет при интернете). На странице исполнителя нажмите «Подписаться»: его новые треки будут собираться во вкладке «Новинки», а на вкладке «Каталог» загорится точка. В плеере нажмите на имя исполнителя, чтобы открыть его страницу. В каталоге Audius в основном независимые артисты; музыки крупных лейблов там может не быть.</p><h5>Как включить трек</h5><p>Нажмите на трек, он начнёт играть. Чтобы открыть полный плеер, нажмите на мини-плеер внизу.</p><h5>Избранное</h5><p>Нажмите на сердечко у трека. Подборка «Избранное» покажет только отмеченные.</p><h5>Плейлисты и подборки</h5><p>Нажмите «+ Плейлист» в строке над списком, дайте название и отметьте треки. Добавить трек можно и через его меню «⋯». Чтобы переименовать или удалить плейлист, нажмите на него ещё раз. «Микс дня», «Недавние» и «Часто слушаю» плеер собирает сам.</p><h5>Очередь</h5><p>В меню «⋯» у трека выберите «Играть следующим» или «Добавить в очередь». Что будет играть дальше, показывает кнопка со списком в плеере.</p><h5>Жесты в плеере</h5><p>Смахните обложку влево или вправо, чтобы переключить трек, вниз, чтобы вернуться в библиотеку. Двойное касание слева или справа перематывает на 10 секунд, по центру ставит сердечко. Долгое нажатие на трек открывает его меню.</p><h5>Таймер сна</h5><p>В плеере нажмите «Таймер сна» под названием трека и выберите время. В последнюю минуту музыка очень плавно затихнет и выключится. Вариант «До конца трека» дождётся, пока песня доиграет. Пока таймер включён, там же видно, сколько осталось.</p><h5>Скорость</h5><p>Откройте «⋯» в плеере и выберите скорость от 0,5× до 2×.</p><h5>Клавиши на компьютере</h5><p>Пробел: пауза. ← и →: предыдущий и следующий трек. Shift + ← и →: перемотка на 10 секунд. ↑ и ↓ в плеере: громкость. M: звук, L: сердечко, S: перемешать, R: повтор, Q: очередь, «/»: поиск.</p><h5>Трек не играет</h5><p>Удалите его через «⋯» и добавьте заново. Если не помогло, проверьте, открывается ли файл в стандартном плеере телефона. Файлы с защитой DRM не воспроизводятся.</p><h5>Управление на экране блокировки</h5><p>На iPhone запускайте плеер с иконки на рабочем столе. На Android используйте Chrome.</p><h5>Установка</h5><p>iPhone: Safari → «Поделиться» → «На экран “Домой”». Android: меню ⋮ → «Установить приложение». Компьютер: значок установки в адресной строке Chrome или Edge.</p><h5>Связь с автором</h5><p>Кнопка «Написать в Telegram» в настройках.</p>']};
+terms:['Пользовательское соглашение','<p>Редакция от 2 декабря 2026 г. Используя плеер, вы соглашаетесь с этими условиями.</p><h5>1. Что это</h5><p>Плеер — бесплатное приложение для прослушивания ваших собственных аудиофайлов на вашем устройстве. Сам плеер музыку не продаёт и не распространяет.</p><h5>1а. Каталог</h5><p>Раздел «Каталог» ищет музыку через публичный API Deezer и воспроизводит только 30-секундные превью, которые Deezer отдаёт открыто; полную версию плеер предлагает послушать в официальных сервисах по ссылке. Полные треки каталог играет только из открытой музыкальной сети Audius через её публичный API. Треки выкладывают сами артисты, права на них принадлежат артистам, а доступ регулируется правилами Audius. Треки каталога играют онлайн и не скачиваются в память устройства: «Добавить в мою музыку» сохраняет только ссылку. Если артист удалит трек или закроет доступ, он перестанет играть.</p><h5>2. Ваши файлы и авторские права</h5><ul><li>Вы добавляете только те файлы, которыми имеете право пользоваться (купленные, свои, лицензированные или свободные).</li><li>Ответственность за добавленные файлы и за соблюдение авторских прав лежит на вас.</li><li>Плеер не снимает защиту DRM и не скачивает музыку из интернета; треки каталога только слушаются онлайн.</li></ul><h5>3. Хранение данных</h5><p>Файлы хранятся в памяти вашего браузера. Они могут пропасть, если вы очистите данные сайта, браузер удалит их при нехватке места или вы удалите приложение. Храните оригиналы файлов отдельно.</p><h5>4. Без гарантий</h5><p>Плеер предоставляется «как есть». Автор не гарантирует бесперебойную работу, поддержку всех форматов и устройств и не отвечает за потерю файлов или иной ущерб от использования.</p><h5>5. Обновления и изменения</h5><p>Плеер и эти условия могут меняться. Актуальная редакция всегда доступна в настройках плеера.</p><h5>6. Связь</h5><p>Вопросы и жалобы, в том числе от правообладателей, можно отправить автору в Telegram через кнопку «Написать в Telegram» в настройках.</p>'],
+privacy:['Политика конфиденциальности','<p>Редакция от 2 декабря 2026 г.</p><h5>Что мы не делаем</h5><ul><li>Нет регистрации и аккаунтов.</li><li>Мы не собираем ваши персональные данные, не ведём аналитику и не показываем рекламу.</li><li>Ваши файлы, обложки и картинки не загружаются на сервер и не передаются третьим лицам.</li></ul><h5>Что хранится на вашем устройстве</h5><p>В браузере сохраняются ваши треки с обложками, избранное, плейлисты, очередь, место, где вы остановились, громкость, тема, фон библиотеки, настройки эквалайзера и сортировка. Статистика прослушивания считается и хранится только на вашем устройстве и никуда не отправляется. Всё это нужно только для работы плеера и остаётся у вас.</p><h5>Сеть</h5><p>Для загрузки и обновления плеера браузер обращается к сайту, где он размещён (GitHub Pages). Хостинг может вести технические журналы по собственным правилам. После установки плеер работает без интернета.</p><h5>Каталог: Deezer и Audius</h5><p>Когда вы открываете «Каталог» или у вас есть подписки, плеер обращается к серверам Deezer (api.deezer.com и его CDN) и Audius (api.audius.co и узлам её сети): отправляет поисковые запросы и идентификаторы треков и исполнителей, загружает оттуда обложки и звук. Как и любой сайт, Deezer и Audius видят ваш IP-адрес и обрабатывает запросы по своим правилам. Прослушивание засчитывается артисту как воспроизведение. Аккаунты Deezer и Audius не нужны. Ваши подписки и сохранённые треки хранятся только на вашем устройстве. Пока вы не открываете «Каталог» и у вас нет подписок, плеер к этим сервисам не обращается.</p><h5>Обращение в Telegram</h5><p>Если вы пишете автору в Telegram, переписка идёт по правилам Telegram. Автор использует её только для ответа вам.</p><h5>Как удалить данные</h5><p>Удалите трек в библиотеке через меню «⋯» или очистите данные сайта в настройках браузера. Тогда всё, что плеер хранил, будет стёрто. Статистику можно сбросить отдельно в окне «Моя статистика».</p>'],
+help:['Справка','<h5>Как добавить музыку</h5><p>В библиотеке нажмите «Добавить» и выберите файлы. Можно выбрать сразу несколько. На компьютере файлы можно просто перетащить в окно.</p><h5>Из другого приложения</h5><p>Android: установите плеер на главный экран. Потом в Telegram, «Файлах» или браузере нажмите «Поделиться» у аудиофайла и выберите «Плеер» — трек сразу появится в библиотеке. Компьютер: нажмите на аудиофайл правой кнопкой → «Открыть с помощью» → «Плеер». iPhone: нажмите «Поделиться» → «Сохранить в Файлы», затем в плеере «Добавить» и выберите трек.</p><h5>Каталог: найти и слушать исполнителей</h5><p>Внизу библиотеки переключитесь на «Каталог». В поиске есть почти все артисты: их треки из Deezer играют 30-секундным превью, а кнопка «Слушать полностью» (в меню «⋯» и под названием в плеере) открывает трек в Яндекс Музыке, VK, SoundCloud или YouTube Music. Треки независимых артистов из Audius играют целиком. Кнопка «+» добавляет трек в «Мою музыку» (он играет при интернете). На странице исполнителя нажмите «Подписаться»: его новые треки будут собираться во вкладке «Новинки», а на вкладке «Каталог» загорится точка. В плеере нажмите на имя исполнителя, чтобы открыть его страницу.</p><h5>Как включить трек</h5><p>Нажмите на трек, он начнёт играть. Чтобы открыть полный плеер, нажмите на мини-плеер внизу.</p><h5>Избранное</h5><p>Нажмите на сердечко у трека. Подборка «Избранное» покажет только отмеченные.</p><h5>Плейлисты и подборки</h5><p>Нажмите «+ Плейлист» в строке над списком, дайте название и отметьте треки. Добавить трек можно и через его меню «⋯». Чтобы переименовать или удалить плейлист, нажмите на него ещё раз. «Микс дня», «Недавние» и «Часто слушаю» плеер собирает сам.</p><h5>Очередь</h5><p>В меню «⋯» у трека выберите «Играть следующим» или «Добавить в очередь». Что будет играть дальше, показывает кнопка со списком в плеере.</p><h5>Жесты в плеере</h5><p>Смахните обложку влево или вправо, чтобы переключить трек, вниз, чтобы вернуться в библиотеку. Двойное касание слева или справа перематывает на 10 секунд, по центру ставит сердечко. Долгое нажатие на трек открывает его меню.</p><h5>Таймер сна</h5><p>В плеере нажмите «Таймер сна» под названием трека и выберите время. В последнюю минуту музыка очень плавно затихнет и выключится. Вариант «До конца трека» дождётся, пока песня доиграет. Пока таймер включён, там же видно, сколько осталось.</p><h5>Скорость</h5><p>Откройте «⋯» в плеере и выберите скорость от 0,5× до 2×.</p><h5>Клавиши на компьютере</h5><p>Пробел: пауза. ← и →: предыдущий и следующий трек. Shift + ← и →: перемотка на 10 секунд. ↑ и ↓ в плеере: громкость. M: звук, L: сердечко, S: перемешать, R: повтор, Q: очередь, «/»: поиск.</p><h5>Трек не играет</h5><p>Удалите его через «⋯» и добавьте заново. Если не помогло, проверьте, открывается ли файл в стандартном плеере телефона. Файлы с защитой DRM не воспроизводятся.</p><h5>Управление на экране блокировки</h5><p>На iPhone запускайте плеер с иконки на рабочем столе. На Android используйте Chrome.</p><h5>Установка</h5><p>iPhone: Safari → «Поделиться» → «На экран “Домой”». Android: меню ⋮ → «Установить приложение». Компьютер: значок установки в адресной строке Chrome или Edge.</p><h5>Связь с автором</h5><p>Кнопка «Написать в Telegram» в настройках.</p>']};
 (()=>{const o=$('#lg');
  const close=()=>{o.classList.remove('on')};
  document.addEventListener('click',e=>{const b=e.target.closest('[data-lg]');if(b){const d=LEGAL[b.dataset.lg];$('#lgT').textContent=d[0];$('#lgB').innerHTML=d[1];o.classList.add('on');o.querySelector('.lgp').scrollTop=0;return}
