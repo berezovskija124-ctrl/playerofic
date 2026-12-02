@@ -1822,7 +1822,8 @@ async function dzFresh(t){const d=await dz('/track/'+encodeURIComponent(t.aid),n
 /* Ключи — в music-config.js. YouTube: ключ Data API v3 (поиск + проверка «для детей»/встраивания).
    Odesli (song.link): по треку Deezer даёт ID на Spotify и YouTube; без него Spotify недоступен. */
 const CFG=window.PLAYER_CONFIG&&typeof window.PLAYER_CONFIG==='object'?window.PLAYER_CONFIG:{};
-const fullOk=k=>k==='yt'?!!CFG.youtubeKey:k==='sp'||k==='sc'?!!CFG.odesliKey:true;
+const ytProxy=String(CFG.youtubeProxy||'').trim().replace(/\/+$/,'');
+const fullOk=k=>k==='yt'?!!(ytProxy||CFG.youtubeKey):k==='sp'||k==='sc'?!!CFG.odesliKey:true;
 const modeTxt=()=>fullSvc==='yt'?'целиком через YouTube':fullSvc==='sp'?'через Spotify':fullSvc==='sc'?'целиком через SoundCloud':'превью 30 с';
 const modeTag=()=>fullSvc==='yt'?'YouTube':fullSvc==='sp'?'Spotify':fullSvc==='sc'?'SoundCloud':'превью';
 const SVCN={yt:'YouTube',sp:'Spotify',sc:'SoundCloud'};
@@ -1837,7 +1838,19 @@ async function gapi(p,params){const u=new URL('https://www.googleapis.com/youtub
    /API_KEY_SERVICE_BLOCKED|accessNotConfigured|SERVICE_DISABLED/i.test(why+er.message)?'Для ключа не включён YouTube Data API v3 — играю превью':
    /keyInvalid|API_KEY_INVALID|badRequest/i.test(why)?'Ключ YouTube не принят — проверьте его в music-config.js':
    'YouTube API: '+(er.message||('ошибка '+r.status))+' — играю превью';throw e}return j}
+function ytErr(st,why,m){const e=new Error('YouTube API '+st+' '+why);console.error('YouTube API',st,why,m);
+ e.msg=/quota/i.test(why)?'Закончилась дневная квота YouTube — играю превью 30 с':
+  /REFERER|referer/i.test(why+m)?'Ключ YouTube не разрешён для этого адреса сайта (Websites в настройках ключа) — играю превью':
+  /API_KEY_SERVICE_BLOCKED|accessNotConfigured|SERVICE_DISABLED/i.test(why+m)?'Для ключа не включён YouTube Data API v3 — играю превью':
+  /PERMISSION_DENIED|Permission denied/i.test(why+m)?'Google отклонил ключ YouTube (возможно, он помечен как утёкший) — нужен новый ключ':
+  /keyInvalid|API_KEY_INVALID|badRequest/i.test(why)?'Ключ YouTube не принят — проверьте его':
+  why==='origin'?'Сервер YouTube не разрешает этот сайт (ALLOWED_ORIGINS) — играю превью':
+  why==='no_key'?'На сервере не задан ключ YT_KEY — играю превью':
+  'YouTube: '+(m||('ошибка '+st))+' — играю превью';return e}
 async function ytFind(t,pre){
+ if(ytProxy){const u=new URL(ytProxy+'/find');u.searchParams.set('q',t.artist+' '+t.title);if(pre)u.searchParams.set('pre',pre);
+  let r;try{r=await fetch(u.href)}catch(x){const e=new Error('proxy: '+x.message);e.msg='Сервер поиска YouTube не отвечает — играю превью 30 с';throw e}
+  const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw ytErr(r.status,String(j.error||''),j.message||'');return j.id||''}
  const chk=async a=>{if(!a.length)return'';const j=await gapi('videos',{part:'status',id:a.join(',')});
   const ok=new Set(arr(j.items).filter(v=>v&&v.status&&v.status.embeddable!==false&&!v.status.madeForKids&&v.status.privacyStatus!=='private'&&v.status.uploadStatus!=='rejected').map(v=>v.id));
   return a.find(i=>ok.has(i))||''};

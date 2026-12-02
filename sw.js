@@ -1,4 +1,4 @@
-const C='player-v49',IN='share-inbox',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png','pc-192.png','pc-512.png','pc-180.png'];
+const C='player-v50',IN='share-inbox',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png','pc-192.png','pc-512.png','pc-180.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!==IN).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 /* «Поделиться» из другого приложения: файлы кладём во входящие, плеер заберёт их при открытии */

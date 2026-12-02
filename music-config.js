@@ -1,9 +1,9 @@
-/* Ключи для полных треков каталога. Поля можно оставить пустыми — тогда работают только превью 30 с.
-   Оба ключа видны в коде сайта, это нормально: ограничьте их по адресу вашего сайта (см. инструкцию). */
+/* Настройки полных треков каталога. Пустые поля — работают только превью 30 с.
+   Секретные ключи сюда НЕ кладите: этот файл виден всем (и GitHub на него ругается). */
 window.PLAYER_CONFIG = {
-  /* Ключ YouTube Data API v3 из Google Cloud Console. Включает режим «YouTube» (полные треки). */
-  youtubeKey: "AIzaSyDTWfWgmaQYMkiGH8E9DpyN5G4R1Q3dBQs",
-  /* Ключ song.link / Odesli (бесплатно, по письму на developers@song.link).
-     Включает режим «Spotify» и экономит квоту YouTube: ролик находится без поиска. */
+  /* Адрес вашего сервера на Cloudflare Workers (worker.js), например "https://player-yt.ваш-логин.workers.dev".
+     Ключ YouTube хранится на сервере как секрет YT_KEY. */
+  youtubeProxy: "",
+  /* Ключ song.link / Odesli (по письму на developers@song.link): режимы Spotify и SoundCloud. */
   odesliKey: ""
 };
