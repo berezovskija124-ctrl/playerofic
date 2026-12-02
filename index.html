@@ -1077,7 +1077,7 @@ function play(i,o){
  /* полный трек через YouTube / Spotify / SoundCloud (если выбран в настройках и для трека ещё не было неудачи) */
  if(t.svc==='dz'&&fullSvc!=='pv'&&t.xNo!==fullSvc&&fullOk(fullSvc)){const k=fullSvc;au.pause();drawPlayer();if(!o.keep)paintPos(0,t.full||0);render();saveLast(true);if(asLive)asLive();
   if(k==='yt'&&$('#stage').dataset.view!=='player')$('#stage').dataset.view='player';
-  startFull(t,k).catch(e=>{console.error('Full track:',e);if(tracks[cur]!==t)return;if(e.message==='no match')t.xNo=k;toast(e.msg||'Полная версия сейчас недоступна — играю превью 30 с');t.xNo=k;play(cur,{keep:true});setTimeout(()=>{if(e.message!=='no match')t.xNo=null},1000)});return}
+  startFull(t,k).catch(e=>{console.error('Full track:',e);if(tracks[cur]!==t)return;if(e.message==='no match')t.xNo=k;toast(e.msg||('Полная версия недоступна ('+(e.message||e)+') — играю превью 30 с'));t.xNo=k;play(cur,{keep:true});setTimeout(()=>{if(e.message!=='no match')t.xNo=null},1000)});return}
  /* Deezer: ссылка на превью временная — перед игрой при необходимости берём свежую */
  if(t.svc==='dz'){if(!(t.pv&&Date.now()-(t.pvAt||0)<6e5)){au.pause();drawPlayer();if(!o.keep)paintPos(0,t.dur||0);render();saveLast(true);if(asLive)asLive();
    dzFresh(t).then(u=>{if(tracks[cur]!==t)return;urls[t.id]=u;au.cors=!noCors.has(t.id);au.src=u;au.play().catch(playErr)}).catch(e=>{console.error('Deezer preview:',e);if(tracks[cur]===t)toast(navigator.onLine?'Deezer не отдал превью этого трека':'Нет интернета')});return}
@@ -1829,8 +1829,14 @@ const SVCN={yt:'YouTube',sp:'Spotify',sc:'SoundCloud'};
 let xids=LS.get('xids',{});if(!xids||typeof xids!=='object'||Array.isArray(xids))xids={};
 function xSave(){const k=Object.keys(xids);if(k.length>1500)k.sort((a,b)=>(xids[a].at||0)-(xids[b].at||0)).slice(0,k.length-1500).forEach(x=>delete xids[x]);LS.set('xids',xids)}
 async function gapi(p,params){const u=new URL('https://www.googleapis.com/youtube/v3/'+p);for(const k in params)u.searchParams.set(k,params[k]);u.searchParams.set('key',CFG.youtubeKey);
- const r=await fetch(u.href);const j=await r.json().catch(()=>({}));
- if(!r.ok){const e=new Error('YouTube API '+r.status);e.msg=r.status===403?'YouTube не пустил: закончилась дневная квота или ключ ограничен — играю превью 30 с':null;throw e}return j}
+ let r;try{r=await fetch(u.href)}catch(x){const e=new Error('YouTube API: сеть ('+x.message+')');e.msg='Не удалось связаться с YouTube API (сеть или блокировщик рекламы) — играю превью 30 с';throw e}
+ const j=await r.json().catch(()=>({})),er=(j&&j.error)||{},why=((er.errors&&er.errors[0]&&er.errors[0].reason)||(er.details&&er.details[0]&&er.details[0].reason)||er.status||'')+'';
+ if(!r.ok){console.error('YouTube API',r.status,why,er.message);const e=new Error('YouTube API '+r.status+' '+why);
+  e.msg=/quota/i.test(why)?'Закончилась дневная квота YouTube — играю превью 30 с':
+   /REFERER|referer/i.test(why+er.message)?'Ключ YouTube не разрешён для этого адреса сайта (Websites в настройках ключа) — играю превью':
+   /API_KEY_SERVICE_BLOCKED|accessNotConfigured|SERVICE_DISABLED/i.test(why+er.message)?'Для ключа не включён YouTube Data API v3 — играю превью':
+   /keyInvalid|API_KEY_INVALID|badRequest/i.test(why)?'Ключ YouTube не принят — проверьте его в music-config.js':
+   'YouTube API: '+(er.message||('ошибка '+r.status))+' — играю превью';throw e}return j}
 async function ytFind(t,pre){
  const chk=async a=>{if(!a.length)return'';const j=await gapi('videos',{part:'status',id:a.join(',')});
   const ok=new Set(arr(j.items).filter(v=>v&&v.status&&v.status.embeddable!==false&&!v.status.madeForKids&&v.status.privacyStatus!=='private'&&v.status.uploadStatus!=='rejected').map(v=>v.id));
@@ -1853,7 +1859,7 @@ async function resolveFull(t,k){let c=xids[t.id];if(!c||Date.now()-(c.at||0)>30*
 /* адаптер YouTube IFrame Player */
 const XP={yt:null,sp:null};let ytReady=null,spReady=null;
 function ytApi(){return ytReady||(ytReady=new Promise((res,rej)=>{const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{if(prev)try{prev()}catch(e){}res()};
- const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytReady=null;rej(new Error('YouTube API не загрузился'))};document.head.appendChild(s)}))}
+ const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytReady=null;const e=new Error('YouTube iframe_api не загрузился');e.msg='Плеер YouTube не загрузился (сеть или блокировщик рекламы) — играю превью';rej(e)};document.head.appendChild(s)}))}
 async function ytX(){if(XP.yt)return XP.yt;await ytApi();
  const box=document.createElement('div');box.className='xpi xyt';const d=document.createElement('div');box.appendChild(d);$('#xp').appendChild(box);
  const X={kind:'yt',paused:true,t:0,d:0,v:1,tm:0,meta:0,fire:null,onerr:null,P:null};const f=n=>X.fire&&X.fire(n);
