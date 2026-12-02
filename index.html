@@ -594,7 +594,9 @@ html[data-theme=light] .pbd button.sl-s,html[data-theme=light] .pbd button.sl-f{
 #player.xp #xp{display:block}
 #player.xp .cart,#player.xp .vinyl,#player.xp .big{display:none!important}
 #xp .xpi{position:absolute;inset:0;display:none}
-#xp[data-k=yt] .xyt,#xp[data-k=sp] .xsp{display:block}
+#xp[data-k=yt] .xyt,#xp[data-k=sp] .xsp,#xp[data-k=sc] .xsc{display:block}
+#xp[data-k=sc]{background:#111}
+#fseg button{padding:11px 4px;font-size:13px}
 #xp iframe{width:100%!important;height:100%!important;border:0;display:block}
 #xp[data-k=sp]{background:transparent;box-shadow:none}
 #fseg button.off{opacity:.45}
@@ -638,7 +640,7 @@ html[data-theme=light] .empty .alt{border-color:rgba(20,20,40,.3)}
  </div>
  <div class="list" id="list"></div>
  <div id="cat">
-  <div class="tools"><div class="sbox"><span class="si"></span><input class="search" id="cq" type="text" enterkeyhint="search" autocomplete="off" placeholder="Исполнители и треки"><button class="clr" id="cqClr" hidden aria-label="Очистить поиск"></button></div></div>
+  <div class="tools"><div class="sbox"><span class="si"></span><input class="search" id="cq" type="text" enterkeyhint="search" autocomplete="off" placeholder="Исполнители, треки или ссылка SoundCloud"><button class="clr" id="cqClr" hidden aria-label="Очистить поиск"></button></div></div>
   <div class="tools2"><div class="seg2" id="ctab" role="group" aria-label="Разделы каталога"><button type="button" data-t="new">Новинки</button><button type="button" data-t="top">Тренды</button><button type="button" data-t="art">Подписки</button></div></div>
   <div class="list" id="clist"></div>
  </div>
@@ -688,7 +690,7 @@ html[data-theme=light] .empty .alt{border-color:rgba(20,20,40,.3)}
   <section class="sec"><h4>Фон библиотеки</h4><div class="row2"><button class="pill big" id="bg">Выбрать картинку</button><button class="pill" id="bgReset">Сбросить</button></div></section>
   <section class="sec"><h4>Тема</h4><div class="seg" id="theme"><button data-t="dark">Ночная</button><button data-t="light">Светлая</button></div></section>
   <section class="sec"><h4>Вид плеера</h4><div class="seg" id="vseg"><button data-v="0">Обложка</button><button data-v="1">Пластинка</button></div></section>
-  <section class="sec"><h4>Треки каталога</h4><div class="seg" id="fseg"><button data-f="pv">Превью 30 с</button><button data-f="yt">YouTube</button><button data-f="sp">Spotify</button></div><p class="stp" id="fInfo" style="margin:10px 0 0"></p></section>
+  <section class="sec"><h4>Треки каталога</h4><div class="seg" id="fseg"><button data-f="pv">Превью</button><button data-f="yt">YouTube</button><button data-f="sp">Spotify</button><button data-f="sc">SoundCloud</button></div><p class="stp" id="fInfo" style="margin:10px 0 0"></p></section>
   <section class="sec"><h4>Обложка текущего трека</h4><div class="row2"><button class="pill big" id="cvBtn">Выбрать картинку</button><button class="pill" id="cvReset">Убрать</button></div></section>
   <section class="sec"><h4>Хранилище</h4><p class="stp" id="stInfo"></p><div class="row2"><button class="pill big" id="stKeep" hidden>Защитить музыку от автоочистки</button></div></section>
   <section class="sec"><h4>Поддержка</h4>
@@ -1010,7 +1012,7 @@ const REP={OFF:0,ALL:1,ONE:2};
 let tracks=[],cur=-1,urls={},shuffle=false,rep=REP.OFF,q='',qRaw='',filter='all',sortBy='added',db=null;
 /* v4: каталог Audius. src — какой раздел открыт: своя музыка или каталог */
 let src='local',noCors=new Set(),onlineCtx=[],cd={kind:''};
-let fullSvc=(()=>{try{const v=JSON.parse(localStorage.getItem('full'));return v==='yt'||v==='sp'?v:'pv'}catch(e){return'pv'}})();
+let fullSvc=(()=>{try{const v=JSON.parse(localStorage.getItem('full'));return v==='yt'||v==='sp'||v==='sc'?v:'pv'}catch(e){return'pv'}})();
 /* v2: очередь, плейлисты, статистика, продолжение с того же места */
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){console.error('save '+k+':',e);return false}}};
 const plural=(n,a,b,c)=>n%10===1&&n%100!==11?a:(n%10>1&&n%10<5&&(n%100<10||n%100>20))?b:c;
@@ -1069,7 +1071,10 @@ function play(i,o){
  lastT=-1;acc=0;counted=false;
  if(waMode&&!t.online){au.pause();drawPlayer();if(!o.keep)paintPos(0,t.dur||0);render();saveLast(true);if(asLive)asLive();waPlay(t);return}
  au.cors=!(t.online&&noCors.has(t.id));
- /* полный трек через YouTube / Spotify (если выбран в настройках и для трека ещё не было неудачи) */
+ /* трек по ссылке SoundCloud — всегда через плеер SoundCloud */
+ if(t.svc==='sc'){au.pause();drawPlayer();if(!o.keep)paintPos(0,t.dur||0);render();saveLast(true);if(asLive)asLive();
+  startFull(t,'sc').catch(e=>{console.error('SoundCloud:',e);if(tracks[cur]===t)toast(navigator.onLine?'SoundCloud сейчас не отвечает':'Нет интернета')});return}
+ /* полный трек через YouTube / Spotify / SoundCloud (если выбран в настройках и для трека ещё не было неудачи) */
  if(t.svc==='dz'&&fullSvc!=='pv'&&t.xNo!==fullSvc&&fullOk(fullSvc)){const k=fullSvc;au.pause();drawPlayer();if(!o.keep)paintPos(0,t.full||0);render();saveLast(true);if(asLive)asLive();
   if(k==='yt'&&$('#stage').dataset.view!=='player')$('#stage').dataset.view='player';
   startFull(t,k).catch(e=>{console.error('Full track:',e);if(tracks[cur]!==t)return;if(e.message==='no match')t.xNo=k;toast(e.msg||'Полная версия сейчас недоступна — играю превью 30 с');t.xNo=k;play(cur,{keep:true});setTimeout(()=>{if(e.message!=='no match')t.xNo=null},1000)});return}
@@ -1136,7 +1141,7 @@ function seekTo(s){const t=tracks[cur];if(!t)return;const D=au.duration||t.dur||
 const seekBy=d=>seekTo((au.getAttribute('src')?au.currentTime||0:pendSeek)+d);
 function saveLast(force){const t=tracks[cur];if(!t)return;const n=Date.now();if(!force&&n-lastSave<4000)return;lastSave=n;
  LS.set('last',{id:t.id,pos:pendSeek>0?pendSeek:(au.getAttribute('src')?au.currentTime||0:0),f:pctx?pctx.f:'all',s:pctx?pctx.s:'added'})}
-au.ontimeupdate=()=>{stTick();saveLast();if(sleepAt||sleepEnd)sleepTick();if(seeking)return;
+au.ontimeupdate=()=>{stTick();{const ct=tracks[cur];if(ct&&ct.svc==='sc'&&!ct.dur&&au.duration>0){ct.dur=au.duration;if(!ct.eph)put(ct)}}saveLast();if(sleepAt||sleepEnd)sleepTick();if(seeking)return;
  const d=au.duration||tracks[cur]?.dur||0;paintPos(au.currentTime,d);posState(d)};
 /* ---------- шторка/экран блокировки: управление треком ---------- */
 const artCache=new Map();
@@ -1179,7 +1184,7 @@ function drawPlayer(){
  const t=tracks[cur],vn=$('#vinyl'),vl=$('#vlab');$('#player').classList.toggle('vin',vinyl);
  if(!t){$('#pTitle').textContent='Выберите трек';$('#pArtist').textContent='Добавьте музыку из файлов';$('#pAlbum').textContent='Локальная библиотека';$('#cover').style.background='transparent';$('#cart').hidden=true;$('#cbg').style.backgroundImage='linear-gradient(135deg,#3a3d4a,#15161a)';$('#cbg').classList.add('on');$('#big').textContent='♪';$('#big').style.display=vinyl?'none':'';vn.hidden=!vinyl;vl.style.background='linear-gradient(135deg,#6a6f8a,#2a2c3c)';drawBadges();return}
  setTitle(t.title);$('#pArtist').textContent=t.artist;$('#pArtist').classList.toggle('lnk',!!(t.online&&t.artistId));mediaMeta(t);
- $('#pAlbum').textContent=(curQ?'Из очереди':ctxName())+(t.online?(t.svc==='dz'?(au.extKind==='yt'?' · YouTube, целиком':au.extKind==='sp'?' · Spotify':' · Deezer, превью 30 с'):' · Audius, онлайн'):' · офлайн');
+ $('#pAlbum').textContent=(curQ?'Из очереди':ctxName())+(t.online?(t.svc==='sc'?' · SoundCloud, целиком':t.svc==='dz'?(au.extKind==='yt'?' · YouTube, целиком':au.extKind==='sp'?' · Spotify':au.extKind==='sc'?' · SoundCloud, целиком':' · Deezer, превью 30 с'):' · Audius, онлайн'):' · офлайн');
  const cv=$('#cover'),im=t.cover||t.art,ci=$('#cart'),cb=$('#cbg');cv.style.background='transparent';
  if(im){ci.onload=()=>{ci.style.setProperty('--ar',1);ci.hidden=vinyl};ci.src=im;if(vinyl)ci.hidden=true;cb.style.backgroundImage='url("'+im+'")';cb.classList.add('on');$('#big').style.display='none'}
  else{ci.hidden=true;ci.removeAttribute('src');cb.style.backgroundImage=grad(t);cb.classList.add('on');$('#big').style.display=vinyl?'none':'';$('#big').textContent=(t.title[0]||'♪').toUpperCase()}
@@ -1251,8 +1256,8 @@ function render(){
  L.innerHTML=v.map(i=>{const t=tracks[i],th=thumbOf(t);
   return `<div class="row${i===cur?' cur':''}" data-i="${i}" role="button" tabindex="0" aria-label="${esc(t.title)}, ${esc(t.artist)}">
   <div class="th" style="background:${th?"center/cover url('"+th+"')":grad(t)}">${th?'':'<span>'+esc((t.title[0]||'♪').toUpperCase())+'</span>'}<span class="eqb"><i></i><i></i><i></i></span></div>
-  <div class="meta"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}${t.online?' · Audius':''}</div></div>
-  <span class="dur">${fmt(t.dur)}</span>
+  <div class="meta"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}${t.online?' · '+(t.svc==='dz'?'Deezer':t.svc==='sc'?'SoundCloud':'Audius'):''}</div></div>
+  <span class="dur">${t.full||t.dur?fmt(t.full||t.dur):''}</span>
   <button class="ib heart${t.fav?' on':''}" data-f="${i}" aria-label="${t.fav?'Убрать из избранного':'В избранное'}" aria-pressed="${!!t.fav}">${heartSvg(t.fav)}</button>
   <button class="ib" data-m="${i}" aria-label="Меню трека" aria-haspopup="dialog">${I.more}</button>
  </div>`}).join('')}
@@ -1526,7 +1531,7 @@ function trackMenu(t,inPlayer){if(!t)return;const pl=inPlayer?null:curPl();
   !inPlayer&&{icon:heartSvg(t.fav),label:t.fav?'Убрать из избранного':'В избранное',act:()=>favToggle(t)},
   !t.online&&{icon:I.edit,label:'Изменить название',keep:true,act:()=>editTrack(t)},
   !t.online&&{icon:I.img,label:'Поставить свою обложку',act:()=>{coverT=t;$('#cimg').click()}},
-  t.svc!=='dz'&&t.online&&t.link&&{icon:I.ext,label:'Открыть на Audius',hint:'Страница трека и артиста',act:()=>{try{window.open(t.link,'_blank','noopener')}catch(e){}}},
+  t.svc!=='dz'&&t.online&&t.link&&{icon:I.ext,label:t.svc==='sc'?'Открыть на SoundCloud':'Открыть на Audius',hint:'Страница трека и артиста',act:()=>{try{window.open(t.link,'_blank','noopener')}catch(e){}}},
   t.online?(t.eph?null:{icon:I.trash,label:'Убрать из моей музыки',hint:'В каталоге трек останется',danger:true,act:()=>unsave(t)}):{icon:I.trash,label:'Удалить из библиотеки',danger:true,keep:true,act:b=>sure(b,()=>removeTrack(t))}
  ]})}
 function playerMenu(){const t=tracks[cur];if(t){trackMenu(t,true);return}
@@ -1612,7 +1617,7 @@ function drawBadges(){const b=$('#pbd');let key='',h='';
  const st=fading?'Затихает'+(sleepAt?' · '+sl:''):(sl||'Таймер сна');
  key+=sk;h+='<button type="button" data-b="sleep" class="sl sl-'+sk+'" aria-label="Таймер сна">'+I.moon+'<span id="pbS">'+st+'</span></button>';
  if(rate!==1){key+='r'+rate;h+='<button type="button" data-b="rate" aria-label="Скорость">'+I.speed+'<span>'+rateTxt(rate)+'</span></button>'}
- const ct=tracks[cur],xk=au.extKind;if(ct&&ct.svc==='dz'){key+='dz'+xk;h+='<button type="button" data-b="full" aria-label="Как слушать трек">'+I.ext+'<span>'+(xk==='yt'?'YouTube · целиком':xk==='sp'?'Spotify':'Превью 30 с · полностью')+'</span></button>'}
+ const ct=tracks[cur],xk=au.extKind;if(ct&&ct.svc==='dz'){key+='dz'+xk;h+='<button type="button" data-b="full" aria-label="Как слушать трек">'+I.ext+'<span>'+(xk==='yt'?'YouTube · целиком':xk==='sp'?'Spotify':xk==='sc'?'SoundCloud · целиком':'Превью 30 с · полностью')+'</span></button>'}
  if(queue.length){key+='q'+queue.length;h+='<button type="button" data-b="queue">'+I.queue+'<span>В очереди: '+queue.length+'</span></button>'}
  if(b._k!==key){b._k=key;b.innerHTML=h}else{const s=$('#pbS');if(s&&s.textContent!==st)s.textContent=st}
  $('#qBtn').dataset.n=queue.length||''}
@@ -1817,9 +1822,10 @@ async function dzFresh(t){const d=await dz('/track/'+encodeURIComponent(t.aid),n
 /* Ключи — в music-config.js. YouTube: ключ Data API v3 (поиск + проверка «для детей»/встраивания).
    Odesli (song.link): по треку Deezer даёт ID на Spotify и YouTube; без него Spotify недоступен. */
 const CFG=window.PLAYER_CONFIG&&typeof window.PLAYER_CONFIG==='object'?window.PLAYER_CONFIG:{};
-const fullOk=k=>k==='yt'?!!CFG.youtubeKey:k==='sp'?!!CFG.odesliKey:true;
-const modeTxt=()=>fullSvc==='yt'?'целиком через YouTube':fullSvc==='sp'?'через Spotify':'превью 30 с';
-const modeTag=()=>fullSvc==='yt'?'YouTube':fullSvc==='sp'?'Spotify':'превью';
+const fullOk=k=>k==='yt'?!!CFG.youtubeKey:k==='sp'||k==='sc'?!!CFG.odesliKey:true;
+const modeTxt=()=>fullSvc==='yt'?'целиком через YouTube':fullSvc==='sp'?'через Spotify':fullSvc==='sc'?'целиком через SoundCloud':'превью 30 с';
+const modeTag=()=>fullSvc==='yt'?'YouTube':fullSvc==='sp'?'Spotify':fullSvc==='sc'?'SoundCloud':'превью';
+const SVCN={yt:'YouTube',sp:'Spotify',sc:'SoundCloud'};
 let xids=LS.get('xids',{});if(!xids||typeof xids!=='object'||Array.isArray(xids))xids={};
 function xSave(){const k=Object.keys(xids);if(k.length>1500)k.sort((a,b)=>(xids[a].at||0)-(xids[b].at||0)).slice(0,k.length-1500).forEach(x=>delete xids[x]);LS.set('xids',xids)}
 async function gapi(p,params){const u=new URL('https://www.googleapis.com/youtube/v3/'+p);for(const k in params)u.searchParams.set(k,params[k]);u.searchParams.set('key',CFG.youtubeKey);
@@ -1834,14 +1840,15 @@ async function ytFind(t,pre){
  return chk(arr(s.items).map(x=>x&&x.id&&x.id.videoId).filter(Boolean))}
 async function odesli(t){const cc=((navigator.language||'').split('-')[1]||'').toUpperCase();
  const u='https://api.song.link/v1-alpha.1/links?url='+encodeURIComponent('https://www.deezer.com/track/'+t.aid)+(/^[A-Z]{2}$/.test(cc)?'&userCountry='+cc:'')+'&key='+encodeURIComponent(CFG.odesliKey);
- const r=await fetch(u);if(r.status===404)return{oyt:'',sp:''};if(!r.ok)throw new Error('Odesli '+r.status);
+ const r=await fetch(u);if(r.status===404)return{oyt:'',sp:'',sc:''};if(!r.ok)throw new Error('Odesli '+r.status);
  const j=await r.json(),L=(j&&j.linksByPlatform)||{},idOf=p=>{const x=L[p];return x&&x.entityUniqueId?String(x.entityUniqueId).split('::')[1]||'':''};
- return{oyt:idOf('youtube')||idOf('youtubeMusic'),sp:idOf('spotify')}}
+ const scu=L.soundcloud&&typeof L.soundcloud.url==='string'&&/^https:\/\/(www\.)?soundcloud\.com\//.test(L.soundcloud.url)?L.soundcloud.url:'';
+ return{oyt:idOf('youtube')||idOf('youtubeMusic'),sp:idOf('spotify'),sc:scu}}
 async function resolveFull(t,k){let c=xids[t.id];if(!c||Date.now()-(c.at||0)>30*864e5)c=xids[t.id]={at:Date.now()};
  if(typeof c[k]==='string')return c[k];
  if(CFG.odesliKey&&!c.od){try{Object.assign(c,await odesli(t),{od:1})}catch(e){console.warn('Odesli:',e)}}
  if(k==='yt')c.yt=await ytFind(t,c.oyt);
- else{if(!c.od){const e=new Error('odesli');e.msg='Не удалось связаться с song.link — играю превью 30 с';throw e}c.sp=c.sp||''}
+ else{if(!c.od){const e=new Error('odesli');e.msg='Не удалось связаться с song.link — играю превью 30 с';throw e}c[k]=c[k]||''}
  xSave();return c[k]}
 /* адаптер YouTube IFrame Player */
 const XP={yt:null,sp:null};let ytReady=null,spReady=null;
@@ -1885,18 +1892,60 @@ async function spX(){if(XP.sp)return XP.sp;const A=await spApi();
  X.vol=()=>{};X.rate=()=>{};
  X.stop=()=>{X.want=false;X.paused=true;try{X.C&&X.C.pause()}catch(e){}};
  return XP.sp=X}
-async function startFull(t,k){const id=await resolveFull(t,k);if(tracks[cur]!==t)return;
- if(!id){const e=new Error('no match');e.msg=(k==='yt'?'На YouTube':'В Spotify')+' не нашёл этот трек — играю превью 30 с';throw e}
- const X=k==='yt'?await ytX():await spX();if(tracks[cur]!==t)return;
- X.onerr=c=>{if(tracks[cur]!==t||au.extKind!==k)return;console.warn('Player error',k,c);t.xNo=k;toast('Этот ролик нельзя встроить — играю превью 30 с');play(cur,{keep:true})};
+/* адаптер SoundCloud Widget API (ключ не нужен) */
+let scReady=null;
+function scApi(){return scReady||(scReady=new Promise((res,rej)=>{if(window.SC&&window.SC.Widget)return res();
+ const s=document.createElement('script');s.src='https://w.soundcloud.com/player/api.js';s.onload=()=>res();s.onerror=()=>{scReady=null;rej(new Error('SoundCloud API не загрузился'))};document.head.appendChild(s)}))}
+const SCO={auto_play:true,visual:true,show_comments:false,hide_related:true,show_reposts:false,show_teaser:false,show_user:true};
+const scSrc=u=>'https://w.soundcloud.com/player/?url='+encodeURIComponent(u)+Object.keys(SCO).map(k=>'&'+k+'='+SCO[k]).join('');
+async function scX(){if(XP.sc)return XP.sc;await scApi();
+ const box=document.createElement('div');box.className='xpi xsc';$('#xp').appendChild(box);
+ const X={kind:'sc',paused:true,t:0,d:0,v:1,meta:0,fire:null,onerr:null,W:null};const f=n=>X.fire&&X.fire(n);
+ const dur=()=>{try{X.W.getDuration(d=>{if(d)X.d=d/1000})}catch(e){}};
+ X.load=url=>new Promise(res=>{X.meta=0;X.t=0;X.d=0;X.paused=true;
+  if(!X.W){const fr=document.createElement('iframe');fr.allow='autoplay; encrypted-media';fr.title='SoundCloud';fr.src=scSrc(url);box.appendChild(fr);
+   const W=window.SC.Widget(fr),E=window.SC.Widget.Events;X.W=W;
+   W.bind(E.READY,()=>{X.vol(X.v);dur();res()});
+   W.bind(E.PLAY,()=>{X.paused=false;dur();if(!X.meta){X.meta=1;f('onloadedmetadata')}f('onplay')});
+   W.bind(E.PAUSE,()=>{X.paused=true;f('onpause')});
+   W.bind(E.FINISH,()=>{X.paused=true;f('onended')});
+   W.bind(E.PLAY_PROGRESS,e=>{X.t=((e&&e.currentPosition)||0)/1000;if(!X.d)dur();f('ontimeupdate')});
+   W.bind(E.ERROR,()=>{if(X.onerr)X.onerr('error')});
+   setTimeout(res,8000)}
+  else X.W.load(url,Object.assign({},SCO,{callback:()=>{X.vol(X.v);dur();res()}}))});
+ X.play=()=>{try{X.W.play()}catch(e){}};
+ X.pause=()=>{try{X.W.pause()}catch(e){}};
+ X.seek=s=>{try{X.W.seekTo(Math.max(0,s)*1000);X.t=s}catch(e){}};
+ X.vol=v=>{X.v=v;try{X.W&&X.W.setVolume(Math.round(v*100))}catch(e){}};
+ X.rate=()=>{};
+ X.stop=()=>{X.paused=true;try{X.W.pause()}catch(e){}};
+ return XP.sc=X}
+/* трек по ссылке SoundCloud: название и обложку берём из oEmbed SoundCloud (ключ не нужен) */
+function scUrlOf(s){s=String(s||'').trim();if(!/^(https?:\/\/)?(www\.|m\.)?soundcloud\.com\//i.test(s))return'';
+ try{const u=new URL(/^https?:/i.test(s)?s:'https://'+s);const seg=u.pathname.split('/').filter(Boolean);return'https://soundcloud.com/'+seg.join('/')}catch(e){return''}}
+async function loadScLink(s){const url=scUrlOf(s),seg=url.replace('https://soundcloud.com/','').split('/');
+ if(seg.length<2||seg[1]==='sets'||/^(likes|tracks|albums|reposts|popular-tracks|following|followers)$/.test(seg[1]))return{sc:true,items:[],users:[],scErr:'Пока поддерживаются ссылки на отдельные треки SoundCloud (не на плейлисты и страницы артистов).'};
+ const id='sc:'+seg.slice(0,2).join('/').toLowerCase();let t=tracks.find(x=>x.id===id);
+ if(!t){const r=await fetch('https://soundcloud.com/oembed?format=json&url='+encodeURIComponent(url));
+  if(r.status===404||r.status===403)return{sc:true,items:[],users:[],scErr:'Трек не найден или закрыт автором.'};if(!r.ok)throw new Error('oEmbed '+r.status);
+  const j=await r.json(),au=j.author_name||'SoundCloud';let ti=String(j.title||'Без названия');const sfx=' by '+au;if(ti.endsWith(sfx))ti=ti.slice(0,-sfx.length);
+  t={id,eph:true,online:true,svc:'sc',scUrl:url,link:url,title:ti,artist:au,artistId:'',handle:'',art:j.thumbnail_url||'',thumb:j.thumbnail_url||'',dur:0,date:0,genre:'',fav:false,added:0};tracks.push(t)}
+ return{sc:true,items:[t],users:[]}}
+async function startFull(t,k){const id=t.svc==='sc'?t.scUrl:await resolveFull(t,k);if(tracks[cur]!==t)return;
+ if(!id){const e=new Error('no match');e.msg=({yt:'На YouTube',sp:'В Spotify',sc:'На SoundCloud'})[k]+' не нашёл этот трек — играю превью 30 с';throw e}
+ const X=k==='yt'?await ytX():k==='sc'?await scX():await spX();if(tracks[cur]!==t)return;
+ X.onerr=c=>{if(tracks[cur]!==t||au.extKind!==k)return;console.warn('Player error',k,c);
+  if(t.svc==='sc'){au.pause();toast('SoundCloud не даёт проиграть этот трек');return}
+  t.xNo=k;toast(k==='sc'?'SoundCloud не даёт проиграть этот трек — играю превью 30 с':'Этот ролик нельзя встроить — играю превью 30 с');play(cur,{keep:true})};
  au.useExt(X);if(rate!==1)try{X.rate(rate)}catch(e){}drawPlayer();await X.load(id)}
-function setFull(k){if(!fullOk(k)){toast(k==='yt'?'Нужен ключ YouTube в music-config.js':'Нужен ключ song.link (Odesli) в music-config.js');return}
+function setFull(k){if(!fullOk(k)){toast(k==='yt'?'Нужен ключ YouTube в music-config.js':'Нужен ключ song.link (Odesli) в music-config.js. Ссылки SoundCloud можно вставлять в поиск и без него');return}
  fullSvc=k;LS.set('full',k);markFull();if(src==='online')catPaint();
  const t=tracks[cur];if(t&&t.svc==='dz'){t.xNo=null;play(cur)}
- toast(k==='yt'?'Треки каталога играют целиком через YouTube':k==='sp'?'Треки каталога играют через Spotify':'Треки каталога играют превью 30 с')}
+ toast(k==='pv'?'Треки каталога играют превью 30 с':'Треки каталога играют '+modeTxt())}
 function markFull(){document.querySelectorAll('#fseg button').forEach(b=>{const k=b.dataset.f,on=k===fullSvc;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));b.classList.toggle('off',!fullOk(k))});
  const i=$('#fInfo');if(i)i.textContent=fullSvc==='yt'?'Целиком через официальный плеер YouTube: видео показывается вместо обложки. Играет, пока открыт плеер; в фоне и при выключенном экране встаёт на паузу. Если ролик нельзя встроить, сыграет превью.':
   fullSvc==='sp'?'Через плеер Spotify: целиком — если вы вошли в Spotify Premium в этом браузере (надёжно на компьютере), иначе 30 секунд.':
+  fullSvc==='sc'?'Целиком через плеер SoundCloud, если трек там есть; иначе сыграет превью. Ссылку на трек SoundCloud можно вставить прямо в поиск каталога.':
   'Треки каталога играют 30 секунд, зато в фоне, на экране блокировки и с эквалайзером.'+(fullOk('yt')||fullOk('sp')?'':' Чтобы включить YouTube или Spotify, заполните music-config.js.')}
 new MutationObserver(()=>{if($('#stage').dataset.view!=='player'&&au.extKind==='yt'&&!au.paused){au.pause();toast('YouTube играет только при открытом плеере')}}).observe($('#stage'),{attributes:true,attributeFilter:['data-view']});
 document.querySelectorAll('#fseg button').forEach(b=>b.onclick=()=>setFull(b.dataset.f));
@@ -1914,6 +1963,7 @@ function fullMenu(t){if(!t)return;const q=encodeURIComponent(t.artist+' '+t.titl
   {icon:I.clock,label:'Здесь: превью 30 с',hint:'В фоне, с эквалайзером',on:fullSvc==='pv',right:ck('pv'),act:()=>setFull('pv')},
   {icon:I.play.replace('style="width:28px;height:28px"','style="width:22px;height:22px"'),label:'Здесь целиком: YouTube',hint:fullOk('yt')?'Видео вместо обложки, пока открыт плеер':'Не заполнен ключ YouTube',on:fullSvc==='yt',right:ck('yt'),act:()=>setFull('yt')},
   {icon:I.disc,label:'Здесь: Spotify',hint:fullOk('sp')?'Целиком при входе в Spotify Premium, иначе 30 с':'Не заполнен ключ song.link',on:fullSvc==='sp',right:ck('sp'),act:()=>setFull('sp')},
+  {icon:I.cloud,label:'Здесь целиком: SoundCloud',hint:fullOk('sc')?'Если трек есть на SoundCloud':'Не заполнен ключ song.link',on:fullSvc==='sc',right:ck('sc'),act:()=>setFull('sc')},
   {icon:I.ext,label:'Яндекс Музыка',act:go('https://music.yandex.ru/search?text='+q)},
   {icon:I.ext,label:'VK Музыка',act:go('https://vk.com/audio?q='+q)},
   {icon:I.ext,label:'SoundCloud',act:go('https://soundcloud.com/search/sounds?q='+q)},
@@ -1951,7 +2001,7 @@ async function freshRaw(){
 const freshKeys=r=>r.albums.map(a=>['dza:'+a.id,dS(a.release_date)]).concat(r.auT.map(x=>['au:'+x.id,dOf(x)]));
 function countNew(r){const ids=new Set(LS.get('catIds',[])),lim=catSeen-864e5;return freshKeys(r).filter(([k,d])=>d>lim&&!ids.has(k)).length}
 async function loadTop(){const a=arr((await dz('/chart/0/tracks',{limit:50},18e5)||{}).data).filter(okDz).map(x=>fromDz(x));return{items:a,nDz:a.length}}
-async function loadSearch(s){const[dA,dT]=await Promise.all([
+async function loadSearch(s){if(scUrlOf(s))return loadScLink(s);const[dA,dT]=await Promise.all([
   dz('/search/artist',{q:s,limit:6}).then(d=>arr(d&&d.data)).catch(()=>null),dz('/search/track',{q:s,limit:40}).then(d=>arr(d&&d.data))]);
  const a=dT.filter(okDz).slice(0,40).map(x=>fromDz(x));
  return{users:(dA||[]).filter(x=>x&&x.id).slice(0,5).map(dzU),items:a,nDz:a.length}}
@@ -2004,7 +2054,7 @@ const svcTag=s=>s==='dz'?'Deezer':'Audius';
 function rowT(t,k,right,mark){const i=tracks.indexOf(t),th=t.thumb;
  return'<div class="row'+(i>=0&&i===cur?' cur':'')+'" data-ti="'+k+'" role="button" tabindex="0" aria-label="'+esc(t.title)+', '+esc(t.artist)+'">'+
   '<div class="th" style="background:'+(th?'center/cover '+cssU(th):grad(t))+'">'+(th?'':'<span>'+esc((t.title[0]||'♪').toUpperCase())+'</span>')+'<span class="eqb"><i></i><i></i><i></i></span></div>'+
-  '<div class="meta"><div class="t">'+(mark?'<span class="nw">●</span>':'')+esc(t.title)+'</div><div class="a">'+esc(t.artist)+(t.svc==='dz'?' · <span class="pv">'+modeTag()+'</span>':t.genre?' · '+esc(t.genre):'')+'</div></div>'+
+  '<div class="meta"><div class="t">'+(mark?'<span class="nw">●</span>':'')+esc(t.title)+'</div><div class="a">'+esc(t.artist)+(t.svc==='sc'?' · SoundCloud':t.svc==='dz'?' · <span class="pv">'+modeTag()+'</span>':t.genre?' · '+esc(t.genre):'')+'</div></div>'+
   (right?'<span class="dur">'+esc(right)+'</span>':'')+
   '<button class="ib cadd'+(t.eph?'':' on')+'" data-add="'+k+'" aria-label="'+(t.eph?'Добавить в мою музыку':'Уже в вашей музыке')+'">'+(t.eph?I.plus:I.check)+'</button>'+
   '<button class="ib" data-tm="'+k+'" aria-label="Меню трека" aria-haspopup="dialog">'+I.more+'</button></div>'}
@@ -2027,7 +2077,8 @@ function catPaint(){const L=$('#clist');if(!L)return;
  if(k==='artist'&&(cd.artist||cv.artist))h+=artistHead(cd.artist||cv.artist);
  if(cd.loading){L.innerHTML=h+'<div class="cload"><i></i>Загружаю…</div>';return}
  if(cd.err){L.innerHTML=h+emptyH('Не получилось загрузить',cd.err,'Повторить','retry');return}
- if(k==='search'){
+ if(k==='search'&&cd.sc){h+=it.length?'<div class="chd">SoundCloud · целиком</div>'+rowsT(it,0,it.length,t=>t.dur?fmt(t.dur):''):emptyH('Не получилось',cd.scErr||'SoundCloud не нашёл этот трек.')}
+ else if(k==='search'){
   if(us.length)h+='<div class="chd">Исполнители</div>'+us.map(rowU).join('');
   if(nD)h+='<div class="chd">Треки · '+modeTxt()+'</div>'+rowsT(it,0,nD,full);
   if(!us.length&&!it.length)h+=emptyH('Ничего не нашлось','По запросу «'+cv.q+'» ничего нет. Попробуйте написать иначе или латиницей.')}
@@ -2086,9 +2137,9 @@ longPress($('#clist'),'.row[data-ti]',el=>trackMenu((cd.items||[])[+el.dataset.t
 
 /* юридические окна */
 const LEGAL={
-terms:['Пользовательское соглашение','<p>Редакция от 2 декабря 2026 г. Используя плеер, вы соглашаетесь с этими условиями.</p><h5>1. Что это</h5><p>Плеер — бесплатное приложение для прослушивания ваших собственных аудиофайлов на вашем устройстве. Сам плеер музыку не продаёт и не распространяет.</p><h5>1а. Каталог</h5><p>Раздел «Каталог» ищет музыку через публичный API Deezer и воспроизводит только 30-секундные превью, которые Deezer отдаёт открыто; полную версию плеер предлагает послушать в официальных сервисах по ссылке. Права на треки принадлежат правообладателям, доступ к превью регулируется правилами Deezer. Превью играют онлайн и не скачиваются в память устройства: «Добавить в мою музыку» сохраняет только ссылку. Если правообладатель уберёт трек или превью, он перестанет играть.</p><h5>1б. YouTube и Spotify</h5><p>В режиме «YouTube» плеер использует API-сервисы YouTube и встроенный плеер YouTube. Пользуясь этим режимом, вы соглашаетесь с <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">Условиями использования YouTube</a>. В режиме «Spotify» трек играет во встроенном плеере Spotify по правилам Spotify; целиком — только если вы вошли в свой аккаунт Spotify Premium. Плеер не скачивает и не записывает звук из этих сервисов.</p><h5>2. Ваши файлы и авторские права</h5><ul><li>Вы добавляете только те файлы, которыми имеете право пользоваться (купленные, свои, лицензированные или свободные).</li><li>Ответственность за добавленные файлы и за соблюдение авторских прав лежит на вас.</li><li>Плеер не снимает защиту DRM и не скачивает музыку из интернета; треки каталога только слушаются онлайн.</li></ul><h5>3. Хранение данных</h5><p>Файлы хранятся в памяти вашего браузера. Они могут пропасть, если вы очистите данные сайта, браузер удалит их при нехватке места или вы удалите приложение. Храните оригиналы файлов отдельно.</p><h5>4. Без гарантий</h5><p>Плеер предоставляется «как есть». Автор не гарантирует бесперебойную работу, поддержку всех форматов и устройств и не отвечает за потерю файлов или иной ущерб от использования.</p><h5>5. Обновления и изменения</h5><p>Плеер и эти условия могут меняться. Актуальная редакция всегда доступна в настройках плеера.</p><h5>6. Связь</h5><p>Вопросы и жалобы, в том числе от правообладателей, можно отправить автору в Telegram через кнопку «Написать в Telegram» в настройках.</p>'],
-privacy:['Политика конфиденциальности','<p>Редакция от 2 декабря 2026 г.</p><h5>Что мы не делаем</h5><ul><li>Нет регистрации и аккаунтов.</li><li>Мы не собираем ваши персональные данные, не ведём аналитику и не показываем рекламу.</li><li>Ваши файлы, обложки и картинки не загружаются на сервер и не передаются третьим лицам.</li></ul><h5>Что хранится на вашем устройстве</h5><p>В браузере сохраняются ваши треки с обложками, избранное, плейлисты, очередь, место, где вы остановились, громкость, тема, фон библиотеки, настройки эквалайзера и сортировка. Статистика прослушивания считается и хранится только на вашем устройстве и никуда не отправляется. Всё это нужно только для работы плеера и остаётся у вас.</p><h5>Сеть</h5><p>Для загрузки и обновления плеера браузер обращается к сайту, где он размещён (GitHub Pages). Хостинг может вести технические журналы по собственным правилам. После установки плеер работает без интернета.</p><h5>Каталог: Deezer</h5><p>Когда вы открываете «Каталог» или у вас есть подписки, плеер обращается к серверам Deezer (api.deezer.com и его CDN): отправляет поисковые запросы и идентификаторы треков и исполнителей, загружает оттуда обложки и звук. Как и любой сайт, Deezer видит ваш IP-адрес и обрабатывает запросы по своим правилам. Прослушивание засчитывается артисту как воспроизведение. Аккаунт Deezer не нужен. Ваши подписки и сохранённые треки хранятся только на вашем устройстве. Пока вы не открываете «Каталог» и у вас нет подписок, плеер к этим сервисам не обращается.</p><h5>YouTube, Spotify и song.link</h5><p>Если в настройках выбран режим «YouTube», плеер отправляет в API-сервисы YouTube (Google) название трека и исполнителя, чтобы найти официальный ролик, и показывает встроенный плеер YouTube. Google обрабатывает эти данные и может ставить свои файлы cookie по <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Политике конфиденциальности Google</a>. Если выбран режим «Spotify», загружается встроенный плеер Spotify, данные обрабатываются по политике конфиденциальности Spotify. Чтобы найти трек в этих сервисах, плеер может отправить ссылку на трек Deezer в сервис song.link (Odesli). Найденные идентификаторы роликов хранятся на устройстве не дольше 30 дней. Выключить это можно, выбрав в настройках «Превью 30 с».</p><h5>Обращение в Telegram</h5><p>Если вы пишете автору в Telegram, переписка идёт по правилам Telegram. Автор использует её только для ответа вам.</p><h5>Как удалить данные</h5><p>Удалите трек в библиотеке через меню «⋯» или очистите данные сайта в настройках браузера. Тогда всё, что плеер хранил, будет стёрто. Статистику можно сбросить отдельно в окне «Моя статистика».</p>'],
-help:['Справка','<h5>Как добавить музыку</h5><p>В библиотеке нажмите «Добавить» и выберите файлы. Можно выбрать сразу несколько. На компьютере файлы можно просто перетащить в окно.</p><h5>Из другого приложения</h5><p>Android: установите плеер на главный экран. Потом в Telegram, «Файлах» или браузере нажмите «Поделиться» у аудиофайла и выберите «Плеер» — трек сразу появится в библиотеке. Компьютер: нажмите на аудиофайл правой кнопкой → «Открыть с помощью» → «Плеер». iPhone: нажмите «Поделиться» → «Сохранить в Файлы», затем в плеере «Добавить» и выберите трек.</p><h5>Каталог: найти и слушать исполнителей</h5><p>Внизу библиотеки переключитесь на «Каталог». В поиске есть почти все артисты из Deezer. В настройках в разделе «Треки каталога» выберите, как их слушать: «Превью 30 с» (в фоне и с эквалайзером), «YouTube» (целиком, видео показывается вместо обложки; играет, пока открыт плеер) или «Spotify» (целиком, если вы вошли в Spotify Premium, иначе 30 с). То же можно переключить кнопкой под названием трека в плеере. Там же есть ссылки, чтобы открыть трек в Яндекс Музыке, VK, SoundCloud или YouTube Music. Кнопка «+» добавляет трек в «Мою музыку» (он играет при интернете). На странице исполнителя нажмите «Подписаться»: его новые треки будут собираться во вкладке «Новинки», а на вкладке «Каталог» загорится точка. В плеере нажмите на имя исполнителя, чтобы открыть его страницу.</p><h5>Как включить трек</h5><p>Нажмите на трек, он начнёт играть. Чтобы открыть полный плеер, нажмите на мини-плеер внизу.</p><h5>Избранное</h5><p>Нажмите на сердечко у трека. Подборка «Избранное» покажет только отмеченные.</p><h5>Плейлисты и подборки</h5><p>Нажмите «+ Плейлист» в строке над списком, дайте название и отметьте треки. Добавить трек можно и через его меню «⋯». Чтобы переименовать или удалить плейлист, нажмите на него ещё раз. «Микс дня», «Недавние» и «Часто слушаю» плеер собирает сам.</p><h5>Очередь</h5><p>В меню «⋯» у трека выберите «Играть следующим» или «Добавить в очередь». Что будет играть дальше, показывает кнопка со списком в плеере.</p><h5>Жесты в плеере</h5><p>Смахните обложку влево или вправо, чтобы переключить трек, вниз, чтобы вернуться в библиотеку. Двойное касание слева или справа перематывает на 10 секунд, по центру ставит сердечко. Долгое нажатие на трек открывает его меню.</p><h5>Таймер сна</h5><p>В плеере нажмите «Таймер сна» под названием трека и выберите время. В последнюю минуту музыка очень плавно затихнет и выключится. Вариант «До конца трека» дождётся, пока песня доиграет. Пока таймер включён, там же видно, сколько осталось.</p><h5>Скорость</h5><p>Откройте «⋯» в плеере и выберите скорость от 0,5× до 2×.</p><h5>Клавиши на компьютере</h5><p>Пробел: пауза. ← и →: предыдущий и следующий трек. Shift + ← и →: перемотка на 10 секунд. ↑ и ↓ в плеере: громкость. M: звук, L: сердечко, S: перемешать, R: повтор, Q: очередь, «/»: поиск.</p><h5>Трек не играет</h5><p>Удалите его через «⋯» и добавьте заново. Если не помогло, проверьте, открывается ли файл в стандартном плеере телефона. Файлы с защитой DRM не воспроизводятся.</p><h5>Управление на экране блокировки</h5><p>На iPhone запускайте плеер с иконки на рабочем столе. На Android используйте Chrome.</p><h5>Установка</h5><p>iPhone: Safari → «Поделиться» → «На экран “Домой”». Android: меню ⋮ → «Установить приложение». Компьютер: значок установки в адресной строке Chrome или Edge.</p><h5>Связь с автором</h5><p>Кнопка «Написать в Telegram» в настройках.</p>']};
+terms:['Пользовательское соглашение','<p>Редакция от 2 декабря 2026 г. Используя плеер, вы соглашаетесь с этими условиями.</p><h5>1. Что это</h5><p>Плеер — бесплатное приложение для прослушивания ваших собственных аудиофайлов на вашем устройстве. Сам плеер музыку не продаёт и не распространяет.</p><h5>1а. Каталог</h5><p>Раздел «Каталог» ищет музыку через публичный API Deezer и воспроизводит только 30-секундные превью, которые Deezer отдаёт открыто; полную версию плеер предлагает послушать в официальных сервисах по ссылке. Права на треки принадлежат правообладателям, доступ к превью регулируется правилами Deezer. Превью играют онлайн и не скачиваются в память устройства: «Добавить в мою музыку» сохраняет только ссылку. Если правообладатель уберёт трек или превью, он перестанет играть.</p><h5>1б. YouTube, Spotify и SoundCloud</h5><p>В режиме «YouTube» плеер использует API-сервисы YouTube и встроенный плеер YouTube. Пользуясь этим режимом, вы соглашаетесь с <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">Условиями использования YouTube</a>. В режиме «Spotify» трек играет во встроенном плеере Spotify по правилам Spotify; целиком — только если вы вошли в свой аккаунт Spotify Premium. Треки SoundCloud играют во встроенном плеере SoundCloud по его правилам. Плеер не скачивает и не записывает звук из этих сервисов.</p><h5>2. Ваши файлы и авторские права</h5><ul><li>Вы добавляете только те файлы, которыми имеете право пользоваться (купленные, свои, лицензированные или свободные).</li><li>Ответственность за добавленные файлы и за соблюдение авторских прав лежит на вас.</li><li>Плеер не снимает защиту DRM и не скачивает музыку из интернета; треки каталога только слушаются онлайн.</li></ul><h5>3. Хранение данных</h5><p>Файлы хранятся в памяти вашего браузера. Они могут пропасть, если вы очистите данные сайта, браузер удалит их при нехватке места или вы удалите приложение. Храните оригиналы файлов отдельно.</p><h5>4. Без гарантий</h5><p>Плеер предоставляется «как есть». Автор не гарантирует бесперебойную работу, поддержку всех форматов и устройств и не отвечает за потерю файлов или иной ущерб от использования.</p><h5>5. Обновления и изменения</h5><p>Плеер и эти условия могут меняться. Актуальная редакция всегда доступна в настройках плеера.</p><h5>6. Связь</h5><p>Вопросы и жалобы, в том числе от правообладателей, можно отправить автору в Telegram через кнопку «Написать в Telegram» в настройках.</p>'],
+privacy:['Политика конфиденциальности','<p>Редакция от 2 декабря 2026 г.</p><h5>Что мы не делаем</h5><ul><li>Нет регистрации и аккаунтов.</li><li>Мы не собираем ваши персональные данные, не ведём аналитику и не показываем рекламу.</li><li>Ваши файлы, обложки и картинки не загружаются на сервер и не передаются третьим лицам.</li></ul><h5>Что хранится на вашем устройстве</h5><p>В браузере сохраняются ваши треки с обложками, избранное, плейлисты, очередь, место, где вы остановились, громкость, тема, фон библиотеки, настройки эквалайзера и сортировка. Статистика прослушивания считается и хранится только на вашем устройстве и никуда не отправляется. Всё это нужно только для работы плеера и остаётся у вас.</p><h5>Сеть</h5><p>Для загрузки и обновления плеера браузер обращается к сайту, где он размещён (GitHub Pages). Хостинг может вести технические журналы по собственным правилам. После установки плеер работает без интернета.</p><h5>Каталог: Deezer</h5><p>Когда вы открываете «Каталог» или у вас есть подписки, плеер обращается к серверам Deezer (api.deezer.com и его CDN): отправляет поисковые запросы и идентификаторы треков и исполнителей, загружает оттуда обложки и звук. Как и любой сайт, Deezer видит ваш IP-адрес и обрабатывает запросы по своим правилам. Прослушивание засчитывается артисту как воспроизведение. Аккаунт Deezer не нужен. Ваши подписки и сохранённые треки хранятся только на вашем устройстве. Пока вы не открываете «Каталог» и у вас нет подписок, плеер к этим сервисам не обращается.</p><h5>YouTube, Spotify и song.link</h5><p>Если в настройках выбран режим «YouTube», плеер отправляет в API-сервисы YouTube (Google) название трека и исполнителя, чтобы найти официальный ролик, и показывает встроенный плеер YouTube. Google обрабатывает эти данные и может ставить свои файлы cookie по <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Политике конфиденциальности Google</a>. Если выбран режим «Spotify», загружается встроенный плеер Spotify, данные обрабатываются по политике конфиденциальности Spotify. В режиме «SoundCloud» и для треков по ссылке SoundCloud загружается встроенный плеер SoundCloud, данные обрабатываются по правилам SoundCloud; чтобы показать название и обложку трека по ссылке, плеер обращается к soundcloud.com. Чтобы найти трек в этих сервисах, плеер может отправить ссылку на трек Deezer в сервис song.link (Odesli). Найденные идентификаторы роликов хранятся на устройстве не дольше 30 дней. Выключить это можно, выбрав в настройках «Превью 30 с».</p><h5>Обращение в Telegram</h5><p>Если вы пишете автору в Telegram, переписка идёт по правилам Telegram. Автор использует её только для ответа вам.</p><h5>Как удалить данные</h5><p>Удалите трек в библиотеке через меню «⋯» или очистите данные сайта в настройках браузера. Тогда всё, что плеер хранил, будет стёрто. Статистику можно сбросить отдельно в окне «Моя статистика».</p>'],
+help:['Справка','<h5>Как добавить музыку</h5><p>В библиотеке нажмите «Добавить» и выберите файлы. Можно выбрать сразу несколько. На компьютере файлы можно просто перетащить в окно.</p><h5>Из другого приложения</h5><p>Android: установите плеер на главный экран. Потом в Telegram, «Файлах» или браузере нажмите «Поделиться» у аудиофайла и выберите «Плеер» — трек сразу появится в библиотеке. Компьютер: нажмите на аудиофайл правой кнопкой → «Открыть с помощью» → «Плеер». iPhone: нажмите «Поделиться» → «Сохранить в Файлы», затем в плеере «Добавить» и выберите трек.</p><h5>Каталог: найти и слушать исполнителей</h5><p>Внизу библиотеки переключитесь на «Каталог». В поиске есть почти все артисты из Deezer. В настройках в разделе «Треки каталога» выберите, как их слушать: «Превью 30 с» (в фоне и с эквалайзером), «YouTube» (целиком, видео показывается вместо обложки; играет, пока открыт плеер) «Spotify» (целиком, если вы вошли в Spotify Premium, иначе 30 с) или «SoundCloud» (целиком, если трек там есть). Ссылку на трек SoundCloud можно вставить прямо в поиск каталога — он сыграет целиком. То же можно переключить кнопкой под названием трека в плеере. Там же есть ссылки, чтобы открыть трек в Яндекс Музыке, VK, SoundCloud или YouTube Music. Кнопка «+» добавляет трек в «Мою музыку» (он играет при интернете). На странице исполнителя нажмите «Подписаться»: его новые треки будут собираться во вкладке «Новинки», а на вкладке «Каталог» загорится точка. В плеере нажмите на имя исполнителя, чтобы открыть его страницу.</p><h5>Как включить трек</h5><p>Нажмите на трек, он начнёт играть. Чтобы открыть полный плеер, нажмите на мини-плеер внизу.</p><h5>Избранное</h5><p>Нажмите на сердечко у трека. Подборка «Избранное» покажет только отмеченные.</p><h5>Плейлисты и подборки</h5><p>Нажмите «+ Плейлист» в строке над списком, дайте название и отметьте треки. Добавить трек можно и через его меню «⋯». Чтобы переименовать или удалить плейлист, нажмите на него ещё раз. «Микс дня», «Недавние» и «Часто слушаю» плеер собирает сам.</p><h5>Очередь</h5><p>В меню «⋯» у трека выберите «Играть следующим» или «Добавить в очередь». Что будет играть дальше, показывает кнопка со списком в плеере.</p><h5>Жесты в плеере</h5><p>Смахните обложку влево или вправо, чтобы переключить трек, вниз, чтобы вернуться в библиотеку. Двойное касание слева или справа перематывает на 10 секунд, по центру ставит сердечко. Долгое нажатие на трек открывает его меню.</p><h5>Таймер сна</h5><p>В плеере нажмите «Таймер сна» под названием трека и выберите время. В последнюю минуту музыка очень плавно затихнет и выключится. Вариант «До конца трека» дождётся, пока песня доиграет. Пока таймер включён, там же видно, сколько осталось.</p><h5>Скорость</h5><p>Откройте «⋯» в плеере и выберите скорость от 0,5× до 2×.</p><h5>Клавиши на компьютере</h5><p>Пробел: пауза. ← и →: предыдущий и следующий трек. Shift + ← и →: перемотка на 10 секунд. ↑ и ↓ в плеере: громкость. M: звук, L: сердечко, S: перемешать, R: повтор, Q: очередь, «/»: поиск.</p><h5>Трек не играет</h5><p>Удалите его через «⋯» и добавьте заново. Если не помогло, проверьте, открывается ли файл в стандартном плеере телефона. Файлы с защитой DRM не воспроизводятся.</p><h5>Управление на экране блокировки</h5><p>На iPhone запускайте плеер с иконки на рабочем столе. На Android используйте Chrome.</p><h5>Установка</h5><p>iPhone: Safari → «Поделиться» → «На экран “Домой”». Android: меню ⋮ → «Установить приложение». Компьютер: значок установки в адресной строке Chrome или Edge.</p><h5>Связь с автором</h5><p>Кнопка «Написать в Telegram» в настройках.</p>']};
 (()=>{const o=$('#lg');
  const close=()=>{o.classList.remove('on')};
  document.addEventListener('click',e=>{const b=e.target.closest('[data-lg]');if(b){const d=LEGAL[b.dataset.lg];$('#lgT').textContent=d[0];$('#lgB').innerHTML=d[1];o.classList.add('on');o.querySelector('.lgp').scrollTop=0;return}
