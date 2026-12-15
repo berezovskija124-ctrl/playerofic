@@ -1,0 +1,513 @@
+/*
+ * Парсер сервера расписания КИТиС (программа «Экспресс-расписание»).
+ * Источник: http://94.72.18.202:8083
+ *
+ *   cg.htm / cp.htm / ca.htm  — списки групп, преподавателей, аудиторий
+ *   cgN.htm                   — «Неделя»: текущее расписание группы
+ *   vgN.htm / vpN.htm / vaN.htm — «Итоги»: выполнение нагрузки группы, преподавателя, аудитории
+ *                               (одна и та же таблица: № · преподаватель · группа · п/г · дисциплина · тип ·
+ *                               всего · план · факт · остаток · план в 1 нед. · факт в 1 нед. · окончание · %)
+ *   jN.htm                    — «Журнал занятий»: каждая строка — одна проведённая пара
+ *
+ * Какая неделя откуда (по сегодняшней дате в Калининграде, UTC+2):
+ *   1. Прошлые недели (раньше понедельника текущей) — из «Итогов»: журналы занятий jN.htm по ссылкам из vgN.htm.
+ *   2. Текущая неделя — из актуального расписания групп («Неделя», cgN.htm). Если «Неделя» на сервере уже
+ *      переключилась на следующую, текущая неделя остаётся из прошлой выгрузки «Недели» (carryCurrentWeek),
+ *      а дни, которых там нет, — из журналов.
+ *   3. Следующая неделя — из «Недели», если её даты уже стоят на следующую неделю (на сайте — «Следующая неделя»).
+ * В воскресенье неделя уже закончилась и считается прошлой.
+ * Без зависимостей: работает в браузере (на странице сервера) и в Node 18+.
+ *
+ * Кодировка: после обновления (декабрь 2026) сервер отдаёт страницы в UTF-8, раньше отдавал в windows-1251.
+ * decode() сам определяет кодировку страницы, поэтому парсер читает обе версии сервера.
+ */
+(function (root) {
+  'use strict';
+
+  var ENTITIES = { nbsp: ' ', quot: '"', amp: '&', lt: '<', gt: '>', laquo: '«', raquo: '»', ndash: '–', mdash: '—' };
+
+  function text(html) {
+    return String(html || '')
+      .replace(/<br\s*\/?>/gi, ' ')
+      .replace(/<[^>]*>/g, '')
+      .replace(/&(#\d+|[a-z]+);/gi, function (all, name) {
+        if (name.charAt(0) === '#') return String.fromCharCode(parseInt(name.slice(1), 10));
+        return ENTITIES[name.toLowerCase()] != null ? ENTITIES[name.toLowerCase()] : all;
+      })
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  // Байты страницы → текст: UTF-8 (новый сервер) или windows-1251 (старый сервер).
+  // UTF-8, прочитанный как windows-1251, даёт пары вида «РЎ», «Рѕ», «СЂ» — по ним и выбираем.
+  // Одиночный «чужой» байт на странице (например, в подвале) не сбивает выбор.
+  var MOJIBAKE = /[РС][\u0080-\u00BF\u0402-\u040F\u0452-\u045F\u2010-\u203A]/g;
+  function decode(bytes) {
+    var buf = bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes;
+    var utf = new TextDecoder('utf-8').decode(buf);
+    var broken = (utf.match(/\uFFFD/g) || []).length;
+    if (!broken) return utf;
+    var cp = new TextDecoder('windows-1251').decode(buf);
+    var pairs = (cp.match(MOJIBAKE) || []).length;
+    return pairs > broken ? utf : cp;
+  }
+
+  function attr(attrs, name) {
+    var m = new RegExp('\\b' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i').exec(attrs || '');
+    return m ? (m[1] != null ? m[1] : m[2] != null ? m[2] : m[3]) : null;
+  }
+
+  function anchors(html) {
+    var out = [];
+    var re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+    var m;
+    while ((m = re.exec(html))) {
+      out.push({ href: attr(m[1], 'href') || '', cls: attr(m[1], 'class') || '', text: text(m[2]) });
+    }
+    return out;
+  }
+
+  function idOf(href, prefix) {
+    var m = new RegExp('^\\.?/?' + prefix + '(\\d+)\\.htm$', 'i').exec(String(href || '').trim());
+    return m ? parseInt(m[1], 10) : null;
+  }
+
+  function rows(html) {
+    return String(html).split(/<tr\b[^>]*>/i).slice(1);
+  }
+
+  function cells(row) {
+    var out = [];
+    var re = /<td\b([^>]*)>([\s\S]*?)(?=<td\b|<\/tr>|$)/gi;
+    var m;
+    while ((m = re.exec(row))) {
+      out.push({ attrs: m[1], html: m[2].replace(/<\/td>\s*$/i, ''), cls: (attr(m[1], 'class') || '').toLowerCase() });
+    }
+    return out;
+  }
+
+  function isoDate(dmy) {
+    var m = /(\d{2})\.(\d{2})\.(\d{4})/.exec(dmy || '');
+    return m ? m[3] + '-' + m[2] + '-' + m[1] : null;
+  }
+
+  function num(s) {
+    var v = parseFloat(String(s || '').replace(',', '.').replace(/[^\d.\-]/g, ''));
+    return isNaN(v) ? null : v;
+  }
+
+  /* ---------- страницы ---------- */
+
+  function parseList(html, prefix) {
+    var seen = {};
+    return anchors(html).reduce(function (acc, a) {
+      var id = idOf(a.href, prefix);
+      if (id != null && a.text && !seen[id]) { seen[id] = 1; acc.push({ id: id, name: a.text }); }
+      return acc;
+    }, []);
+  }
+
+  function parseUpdated(html) {
+    // «Обновлено: 06.11.2026 в 16:20» (на новом сервере «в» и двоеточие могут отсутствовать, время — с секундами)
+    var m = /Обновлено:?\s*(\d{2}\.\d{2}\.\d{4})\s*(?:г\.?\s*)?(?:в\s*)?(\d{1,2}:\d{2})/i.exec(text(html));
+    return m ? isoDate(m[1]) + 'T' + (m[2].length === 4 ? '0' + m[2] : m[2]) : null;
+  }
+
+  function parseTitle(html) {
+    var m = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
+    return m ? text(m[1]) : '';
+  }
+
+  // «Итоги»: выполнение нагрузки (страницы групп, преподавателей и аудиторий устроены одинаково)
+  function parseLoad(html) {
+    var items = [];
+    rows(html).forEach(function (r) {
+      var c = cells(r);
+      if (c.length < 13 || c[1].cls !== 'vp') return;
+      var j = null;
+      anchors(c[4].html).forEach(function (a) { if (j == null) j = idOf(a.href, 'j'); });
+      var pct = /alt\s*=\s*"?(\d+)/i.exec(c[13] ? c[13].html : '');
+      items.push({
+        teacher: text(c[1].html), group: text(c[2].html), sub: num(text(c[3].html)) || 0,
+        subject: text(c[4].html), j: j, type: text(c[5].html),
+        total: num(text(c[6].html)), plan: num(text(c[7].html)), fact: num(text(c[8].html)), rest: num(text(c[9].html)),
+        planWeek: num(text(c[10].html)), factWeek: num(text(c[11].html)), end: isoDate(text(c[12].html)),
+        pct: pct ? parseInt(pct[1], 10) : null
+      });
+    });
+    return items;
+  }
+
+  // «Журнал занятий»
+  function parseJournal(html) {
+    var subj = /<li\s+class\s*=\s*"?zgr"?[^>]*>([\s\S]*?)<\/li>\s*<li[^>]*>([\s\S]*?)<\/li>/i.exec(html);
+    var out = { subject: subj ? text(subj[1]) : '', cutoff: subj ? isoDate(text(subj[2])) : null, rows: [] };
+    rows(html).forEach(function (r) {
+      var c = cells(r);
+      if (c.length < 7 || c[1].cls !== 'vp') return;
+      var date = isoDate(text(c[1].html));
+      var pair = num(text(c[2].html));
+      if (!date || !pair) return;
+      out.rows.push({
+        date: date, pair: pair, group: text(c[3].html), sub: num(text(c[4].html)) || 0,
+        teacher: text(c[5].html), room: text(c[6].html)
+      });
+    });
+    return out;
+  }
+
+  // «Неделя»: текущее расписание группы
+  function parseWeek(html) {
+    var out = [];
+    var date = null;
+    rows(html).forEach(function (r) {
+      var c = cells(r);
+      var i = 0;
+      if (c[0] && /\d{2}\.\d{2}\.\d{4}/.test(text(c[0].html))) { date = isoDate(text(c[0].html)); i = 1; }
+      if (!date || !c[i] || c[i].cls !== 'hd') return;
+      var pair = num(text(c[i].html));
+      if (!pair) return;
+      var lessonCells = c.slice(i + 1);
+      var col = 0;
+      lessonCells.forEach(function (cell) {
+        var span = parseInt(attr(cell.attrs, 'colspan') || '1', 10) || 1;
+        var sub = span >= 2 ? 0 : col + 1;
+        col += span;
+        if (cell.cls === 'nul' || !text(cell.html)) return;
+        var cur = null;
+        var list = [];
+        anchors(cell.html).forEach(function (a) {
+          var j = idOf(a.href, 'j');
+          if (j != null || /\bz1\b/.test(a.cls)) {
+            cur = { date: date, pair: pair, sub: sub, subject: a.text, j: j, rooms: [], teachers: [], cls: cell.cls };
+            list.push(cur);
+          } else if (cur && (idOf(a.href, 'ca') != null || /\bz2\b/.test(a.cls))) {
+            cur.rooms.push(a.text);
+          } else if (cur && (idOf(a.href, 'cp') != null || /\bz3\b/.test(a.cls))) {
+            cur.teachers.push(a.text);
+          }
+        });
+        if (!list.length) list.push({ date: date, pair: pair, sub: sub, subject: text(cell.html), j: null, rooms: [], teachers: [], cls: cell.cls });
+        out.push.apply(out, list);
+      });
+    });
+    return out;
+  }
+
+  /* ---------- сбор ---------- */
+
+  function pool(items, limit, fn) {
+    var i = 0;
+    var results = new Array(items.length);
+    function next() {
+      if (i >= items.length) return Promise.resolve();
+      var k = i++;
+      return Promise.resolve(fn(items[k], k)).then(function (v) { results[k] = v; return next(); });
+    }
+    var runners = [];
+    for (var n = 0; n < Math.min(limit, items.length); n++) runners.push(next());
+    return Promise.all(runners).then(function () { return results; });
+  }
+
+  function mondayOf(iso) {
+    var d = new Date(iso + 'T12:00:00Z');
+    var wd = (d.getUTCDay() + 6) % 7;
+    d.setUTCDate(d.getUTCDate() - wd);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function dayDiff(a, b) {
+    return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
+  }
+
+  function addDays(iso, n) {
+    var d = new Date(iso + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+
+  // сегодняшняя дата в Калининграде (UTC+2)
+  function todayKaliningrad(ms) {
+    return new Date((ms == null ? Date.now() : ms) + 2 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
+  // понедельник текущей недели; в воскресенье неделя уже закончилась — текущей считается следующая
+  function currentMonday(today) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(today || ''))) return null;
+    var mon = mondayOf(today);
+    return dayDiff(mon, today) === 6 ? addDays(mon, 7) : mon;
+  }
+
+  /**
+   * opts.fetchText(path) → Promise<string> (страница уже раскодирована, см. decode())
+   * opts.concurrency — сколько страниц качать одновременно (по умолчанию 4)
+   * opts.today — сегодняшняя дата 'ГГГГ-ММ-ДД' по Калининграду (по умолчанию — настоящая)
+   * opts.log(msg)
+   */
+  function scrape(opts) {
+    var fetchText = opts.fetchText;
+    var log = opts.log || function () {};
+    var limit = opts.concurrency || 4;
+    var state = { groups: [], teachers: [], rooms: [], updated: null, today: opts.today || todayKaliningrad() };
+
+    return Promise.all([fetchText('cg.htm'), fetchText('cp.htm'), fetchText('ca.htm')]).then(function (lists) {
+      state.groups = parseList(lists[0], 'cg');
+      state.teachers = parseList(lists[1], 'cp');
+      state.rooms = parseList(lists[2], 'ca');
+      state.updated = parseUpdated(lists[0]) || parseUpdated(lists[1]) || parseUpdated(lists[2]);
+      log('Списки: групп ' + state.groups.length + ', преподавателей ' + state.teachers.length + ', аудиторий ' + state.rooms.length);
+      return pool(state.groups, limit, function (g) {
+        return Promise.all([fetchText('cg' + g.id + '.htm'), fetchText('vg' + g.id + '.htm')]).then(function (p) {
+          return { week: parseWeek(p[0]), load: parseLoad(p[1]), title: parseTitle(p[0]) };
+        });
+      });
+    }).then(function (perGroup) {
+      state.perGroup = perGroup;
+      // «Итоги» преподавателей и аудиторий — те же таблицы, что показывает сервер
+      return pool(state.teachers, limit, function (t) { return fetchText('vp' + t.id + '.htm').then(parseLoad); });
+    }).then(function (perTeacher) {
+      state.perTeacher = perTeacher;
+      return pool(state.rooms, limit, function (r) { return fetchText('va' + r.id + '.htm').then(parseLoad); });
+    }).then(function (perRoom) {
+      state.perRoom = perRoom;
+      log('Итоги преподавателей и аудиторий получены');
+      var perGroup = state.perGroup;
+      var jids = {};
+      perGroup.forEach(function (pg) {
+        pg.load.forEach(function (it) { if (it.j != null) jids[it.j] = 1; });
+        pg.week.forEach(function (l) { if (l.j != null) jids[l.j] = 1; });
+      });
+      var list = Object.keys(jids).map(Number).sort(function (a, b) { return a - b; });
+      log('Расписание и итоги групп получены. Журналов: ' + list.length);
+      var done = 0;
+      return pool(list, limit, function (id) {
+        return fetchText('j' + id + '.htm').then(function (h) {
+          done++;
+          if (done % 100 === 0) log('Журналы: ' + done + ' из ' + list.length);
+          var j = parseJournal(h);
+          j.id = id;
+          return j;
+        });
+      });
+    }).then(function (journals) {
+      return build(state, journals);
+    });
+  }
+
+  function build(state, journals) {
+    var idx = function () {
+      var list = [];
+      var map = {};
+      return {
+        list: list,
+        get: function (name) {
+          name = String(name || '').trim();
+          if (!name) return -1;
+          if (!(name in map)) { map[name] = list.length; list.push(name); }
+          return map[name];
+        }
+      };
+    };
+    var G = idx(); var T = idx(); var R = idx(); var S = idx(); var K = idx();
+    state.groups.forEach(function (g) { G.get(g.name); });
+    state.teachers.forEach(function (t) { T.get(t.name); });
+    state.rooms.forEach(function (r) { R.get(r.name); });
+    K.get('');
+
+    var types = {};
+    state.perGroup.forEach(function (pg) {
+      pg.load.forEach(function (it) { if (it.j != null) types[it.j] = it.type; });
+    });
+    (state.perTeacher || []).concat(state.perRoom || []).forEach(function (rows) {
+      (rows || []).forEach(function (it) { if (it.j != null && !types[it.j]) types[it.j] = it.type; });
+    });
+
+    // неделя со страницы «Неделя»
+    var weekDates = {};
+    state.perGroup.forEach(function (pg) { pg.week.forEach(function (l) { weekDates[l.date] = 1; }); });
+    var cutoff = null;
+    journals.forEach(function (j) { if (j.cutoff && (!cutoff || j.cutoff > cutoff)) cutoff = j.cutoff; });
+    var wd = Object.keys(weekDates).sort();
+    var weekStart = wd.length ? mondayOf(wd[0]) : (cutoff ? mondayOf(cutoff) : null);
+    var firstScheduleDay = wd.length ? wd[0] : null;
+    var lastScheduleDay = wd.length ? wd[wd.length - 1] : null;
+    var curMon = currentMonday(state.today); // всё, что раньше, — прошлые недели
+
+    var all = [];
+    var minDate = null;
+    var teacherList = function (s) { return String(s || '').split(/\s*[,;]\s*/).filter(Boolean); };
+    var tIdx = function (names) {
+      var ids = names.map(function (n) { return T.get(n); }).filter(function (v) { return v >= 0; });
+      return ids.length === 0 ? -1 : ids.length === 1 ? ids[0] : ids;
+    };
+    var rIdx = function (names) {
+      var ids = names.map(function (n) { return R.get(n); }).filter(function (v) { return v >= 0; });
+      return ids.length === 0 ? -1 : ids.length === 1 ? ids[0] : ids;
+    };
+
+    journals.forEach(function (j) {
+      var s = S.get(j.subject);
+      var k = K.get(types[j.id] || '');
+      j.rows.forEach(function (r) {
+        // 1. прошлые недели — из «Итогов» (журналов). 2–3. дни, которые есть в «Неделе», — из «Недели»
+        var past = curMon && r.date < curMon;
+        if (!past && firstScheduleDay && r.date >= firstScheduleDay && r.date <= lastScheduleDay) return;
+        var g = G.get(r.group);
+        all.push({ date: r.date, row: [0, r.pair, g, r.sub, s, tIdx(teacherList(r.teacher)), rIdx([r.room]), k, 0] });
+      });
+    });
+
+    state.groups.forEach(function (g, gi) {
+      state.perGroup[gi].week.forEach(function (l) {
+        if (curMon && l.date < curMon) return; // «Неделя» на сервере ещё старая: прошедшие дни берём из «Итогов»
+        var s = S.get(l.subject);
+        var k = K.get(l.j != null ? (types[l.j] || '') : '');
+        var changed = l.cls && l.cls !== 'ur' ? 1 : 0;
+        all.push({ date: l.date, row: [0, l.pair, G.get(g.name), l.sub, s, tIdx(l.teachers), rIdx(l.rooms), k, 1 + changed] });
+      });
+    });
+
+    // убрать повторы (одна пара может попасть из нескольких журналов)
+    var seen = {};
+    var lessons = [];
+    all.sort(function (a, b) {
+      return a.date < b.date ? -1 : a.date > b.date ? 1 : a.row[2] - b.row[2] || a.row[1] - b.row[1] || a.row[3] - b.row[3];
+    });
+    all.forEach(function (x) {
+      if (!minDate || x.date < minDate) minDate = x.date;
+      var key = x.date + '|' + x.row.slice(1, 7).join('|');
+      if (seen[key]) return;
+      seen[key] = 1;
+      lessons.push(x);
+    });
+    var base = minDate ? mondayOf(minDate) : weekStart;
+    lessons = lessons.map(function (x) { x.row[0] = dayDiff(base, x.date); return x.row; });
+
+    var load = state.groups.map(function (g, gi) {
+      return state.perGroup[gi].load.map(function (it) {
+        return [S.get(it.subject), T.get(it.teacher), it.sub, K.get(it.type), it.total, it.plan, it.fact, it.rest,
+          it.planWeek, it.factWeek, it.end, it.pct, it.j];
+      });
+    });
+
+    // итоги преподавателей и аудиторий: строки как на сервере
+    // [преподаватель, группа, подгруппа, дисциплина, тип, всего, план, факт, остаток, план в 1 нед., факт в 1 нед., окончание, %, журнал]
+    var loadRow = function (it) {
+      return [T.get(it.teacher), G.get(it.group), it.sub, S.get(it.subject), K.get(it.type), it.total, it.plan, it.fact, it.rest,
+        it.planWeek, it.factWeek, it.end, it.pct, it.j];
+    };
+    var loadT = state.teachers.map(function (t, ti) { return ((state.perTeacher || [])[ti] || []).map(loadRow); });
+    var loadR = state.rooms.map(function (r, ri) { return ((state.perRoom || [])[ri] || []).map(loadRow); });
+
+    return {
+      v: 2,
+      source: 'http://94.72.18.202:8083',
+      updated: state.updated,
+      fetched: new Date().toISOString(),
+      base: base,
+      scheduleWeek: weekStart,
+      groups: G.list,
+      groupIds: state.groups.map(function (g) { return g.id; }),
+      teachers: T.list,
+      teacherIds: state.teachers.map(function (t) { return t.id; }),
+      rooms: R.list,
+      roomIds: state.rooms.map(function (r) { return r.id; }),
+      subjects: S.list,
+      types: K.list,
+      // [день от base, пара, группа, подгруппа (0 — вся группа), дисциплина, преподаватель (-1 | число | массив),
+      //  аудитория (-1 | число | массив), тип занятия, источник: 0 — журнал, 1 — «Неделя», 2 — «Неделя» с изменением]
+      lessons: lessons,
+      // по группам: [дисциплина, преподаватель, подгруппа, тип, всего, план, факт, остаток, план в нед., факт в нед., окончание, %, журнал]
+      load: load,
+      // по преподавателям и аудиториям (порядок — как teachers/rooms): строки страниц vpN.htm и vaN.htm
+      loadT: loadT,
+      loadR: loadR
+    };
+  }
+
+  /* ---------- текущая неделя, когда «Неделя» на сервере уже следующая ---------- */
+
+  // Сервер переключил «Неделю» на следующую неделю (обычно в конце недели), а журналы текущей недели ещё не заполнены.
+  // Тогда пары текущей недели берём из прошлой выгрузки «Недели» — это последнее актуальное расписание.
+  // Меняет next на месте, возвращает число перенесённых пар.
+  function carryCurrentWeek(prev, next, today) {
+    var curMon = currentMonday(today);
+    if (!curMon || !prev || !next || !Array.isArray(prev.lessons) || !Array.isArray(next.lessons) || !prev.base || !next.base) return 0;
+    var curEnd = addDays(curMon, 6);
+    var dateOf = function (d, r) { return addDays(d.base, r[0]); };
+    // дни, которые уже есть в новой «Неделе»
+    var nd = next.lessons.filter(function (r) { return r[8] >= 1; }).map(function (r) { return dateOf(next, r); }).sort();
+    var first = nd.length ? nd[0] : null, last = nd.length ? nd[nd.length - 1] : null;
+    var take = prev.lessons.filter(function (r) {
+      if (!(r[8] >= 1)) return false;
+      var d = dateOf(prev, r);
+      return d >= curMon && d <= curEnd && !(first && d >= first && d <= last);
+    });
+    if (!take.length) return 0;
+    var days = {};
+    take.forEach(function (r) { days[dateOf(prev, r)] = 1; });
+    var ix = function (key, name) {
+      if (name == null) return -1;
+      var list = next[key] || (next[key] = []);
+      var k = list.indexOf(name);
+      if (k < 0) { list.push(name); k = list.length - 1; }
+      return k;
+    };
+    var many = function (key, v) {
+      if (v == null || v === -1) return -1;
+      return Array.isArray(v) ? v.map(function (i) { return ix(key, prev[key][i]); }) : ix(key, prev[key][v]);
+    };
+    // журнальные пары этих дней заменяем расписанием
+    next.lessons = next.lessons.filter(function (r) { return !(r[8] === 0 && days[dateOf(next, r)]); });
+    take.forEach(function (r) {
+      next.lessons.push([dayDiff(next.base, dateOf(prev, r)), r[1], ix('groups', prev.groups[r[2]]), r[3], ix('subjects', prev.subjects[r[4]]),
+        many('teachers', r[5]), many('rooms', r[6]), ix('types', prev.types[r[7]]), r[8]]);
+    });
+    next.lessons.sort(function (a, b) { return a[0] - b[0] || a[2] - b[2] || a[1] - b[1] || a[3] - b[3]; });
+    return take.length;
+  }
+
+  /* ---------- что изменилось в «Неделе» между двумя выгрузками ---------- */
+
+  function weekKeys(d, from) {
+    var out = {};
+    if (!d || !d.lessons) return out;
+    var baseMs = Date.parse(d.base + 'T12:00:00Z');
+    var list = function (v, names) {
+      var a = v == null || v === -1 ? [] : (Array.isArray(v) ? v : [v]);
+      return a.map(function (i) { return names[i] || ''; }).sort().join(',');
+    };
+    d.lessons.forEach(function (r) {
+      if (!(r[8] >= 1)) return; // только расписание со страницы «Неделя»
+      var date = new Date(baseMs + r[0] * 86400000).toISOString().slice(0, 10);
+      if (from && date < from) return; // прошедшие дни уже из «Итогов» — их не сравниваем
+      var g = d.groups[r[2]];
+      (out[g] || (out[g] = [])).push([date, r[1], r[3], d.subjects[r[4]], list(r[5], d.teachers), list(r[6], d.rooms)].join('|'));
+    });
+    return out;
+  }
+
+  // Группы, у которых поменялись пары на той же опубликованной неделе. null — неделя другая, сравнивать нечего.
+  // today — сегодняшняя дата: сравниваются только дни текущей и следующей недели.
+  function changedGroups(prev, next, today) {
+    if (!prev || !next || !prev.scheduleWeek || prev.scheduleWeek !== next.scheduleWeek) return null;
+    var from = currentMonday(today);
+    var a = weekKeys(prev, from), b = weekKeys(next, from);
+    var seen = {};
+    var out = [];
+    (next.groups || []).concat(Object.keys(a)).forEach(function (g) {
+      if (seen[g]) return;
+      seen[g] = 1;
+      if ((a[g] || []).slice().sort().join('\n') !== (b[g] || []).slice().sort().join('\n')) out.push(g);
+    });
+    return out;
+  }
+
+  var api = {
+    decode: decode, text: text, parseList: parseList, parseLoad: parseLoad, parseJournal: parseJournal, parseWeek: parseWeek,
+    parseUpdated: parseUpdated, scrape: scrape, build: build, mondayOf: mondayOf, changedGroups: changedGroups,
+    carryCurrentWeek: carryCurrentWeek, currentMonday: currentMonday, todayKaliningrad: todayKaliningrad
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.KitisParser = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

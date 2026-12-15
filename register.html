@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://kitis.ru; connect-src 'self'; frame-src 'self'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script src="js/guard.js?v=82f96f5f9b"></script>
+
+<title>КИТиС · Регистрация</title>
+
+<script src="data/kitis-data.js"></script>
+<script src="kitis-model.js?v=96ec32e5f9"></script>
+<script src="kitis-account.js?v=c604cc7291"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Учебный проект: новый сайт расписания КИТиС — Регистрация.">
+<style>
+x-dc{display:none}
+html,body{margin:0}
+body{background:#F4F5F7}
+.kb{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 14px;padding:7px 16px;background:#FFF4D6;color:#4D3A00;font:500 12.5px/1.4 'Onest',system-ui,-apple-system,'Segoe UI',sans-serif;text-align:center;border-bottom:1px solid #EFDCA0}
+.kb a{color:#4D3A00;font-weight:700}
+html[data-fit] body{background:#E6E9ED}
+html[data-fit] #app{padding:24px 16px}
+html[data-fit] #app>div{margin:0 auto;flex:none}
+html[data-fit=phone] #app>div{border-radius:38px;box-shadow:0 0 0 10px #15171C,0 30px 80px rgba(21,23,28,.28)}
+html[data-fit=phone] #app{padding:34px 16px}
+html.phone-full #app{padding:0}
+html.phone-full #app>div{width:100%!important;height:calc(100dvh - var(--kb-h,0px));border-radius:0!important;box-shadow:none!important}
+html.phone-full body{background:#F4F5F7}
+body{padding-bottom:env(safe-area-inset-bottom,0px)}
+html.phone-full body{padding-bottom:0}
+@media (max-width:520px){.kb .kb-x{display:none}}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{font-variant-numeric:tabular-nums}
+html[data-framed] body>*{display:none!important}
+/* телефон: страница прокручивается целиком, шапка и нижнее меню прилипают — ничего не прыгает */
+html.phone-full #app>div.m-root{height:auto!important;min-height:calc(100dvh - var(--kb-h,0px));overflow:visible!important}
+html.phone-full .m-head{position:sticky;top:0;z-index:30}
+html.phone-full .m-scroll{flex:1 0 auto!important;overflow:visible!important}
+html.phone-full .m-nav{position:sticky;bottom:0;z-index:30}
+html.phone-full .m-sheet{position:fixed!important;z-index:60!important}
+html.phone-full:has(.m-sheet),html.phone-full:has(.m-sheet) body{overflow:hidden}
+html:has([data-scroll-lock]),html:has([data-scroll-lock]) body{overflow:hidden}
+/* живые кнопки: отклик на наведение, нажатие и фокус */
+button,a,[role=button],[role=tab],select,summary,label{-webkit-tap-highlight-color:transparent}
+button:not(:disabled),a[href],select,summary{transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease,filter .2s ease,opacity .2s ease}
+button{position:relative}
+button::after,a.tap::after{content:'';position:absolute;inset:0;border-radius:inherit;background:#15171C;opacity:0;pointer-events:none;transition:opacity .18s ease}
+a.tap{position:relative}
+@media (hover:hover) and (pointer:fine){
+button:not(:disabled):hover::after,a.tap:hover::after{opacity:.05}
+a[href][style*="display: flex"]:not(header a):not(nav a):not(footer a):hover,a[href][style*="display: inline-flex"]:not(header a):not(nav a):not(footer a):hover,a[href][style*="display: grid"]:not(header a):not(nav a):not(footer a):hover,a[href][style*="display: block"]:not(header a):not(nav a):not(footer a):hover{transform:translateY(-2px);box-shadow:0 10px 24px -14px rgba(21,23,28,.45)}
+}
+button:not(:disabled):active,a[href]:active{transform:scale(.97);transition-duration:.06s}
+button:not(:disabled):active::after,a.tap:active::after{opacity:.08}
+/* затемнение под списками, шторками и меню — не кнопка: не сжимается при нажатии и не «улетает» */
+button[style*="inset: 0"],button[style*="inset: 0"]:active{transform:none!important;transition:none!important}
+button[style*="inset: 0"]::after{content:none!important}
+:focus{outline:none}
+/* рамка фокуса — только при работе с клавиатуры (Tab), мышью и пальцем синего выделения нет */
+html.kbd :focus-visible{outline:2px solid #15171C!important;outline-offset:2px}
+input:focus,select:focus,textarea:focus{outline:none!important}
+label:focus-within{box-shadow:inset 0 0 0 1px #9AA1AD}
+button:disabled{cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){button,a{transition:none!important}}
+/* версия для слабовидящих */
+html.a11y .a11y-off,html:not(.a11y) .a11y-on{display:none}
+html.a11y body{zoom:1.18}
+html.a11y{filter:contrast(1.12)}
+html.a11y #app a{text-decoration:underline!important;text-underline-offset:3px}
+html.a11y.kbd :focus-visible{outline-width:4px!important}
+@media print{.kb,nav,.no-print{display:none!important}body{background:#fff!important}}
+</style>
+</head>
+<body>
+<div class="kb" role="note"><span>Учебный проект · не официальный сайт КИТиС</span><span class="kb-x">Данные: kitis.ru и 94.72.18.202:8083</span><span>Аккаунт хранится только в этом браузере</span><a href="about.html">О проекте</a></div>
+<div id="app"></div>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#2D5BE3}a:hover{color:#1E3FA8}
+button,input{font-family:inherit}
+.inp{width:100%;height:50px;box-sizing:border-box;padding:0 14px;border:1px solid #C9CED6;border-radius:12px;font-size:16px;background:#FFFFFF;color:#15171C;outline:none;transition:border-color .2s ease,box-shadow .2s ease}
+.inp:focus{border-color:#8A919E;box-shadow:0 0 0 3px rgba(21,23,28,.07)}
+.tap{transition:filter .18s ease,transform .12s ease,background-color .2s ease}
+.tap:hover{filter:brightness(.96)}
+.tap:active{transform:scale(.98)}
+@keyframes kFadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes kFade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F4F5F7; color: #15171C; font-family: 'Onest', system-ui, sans-serif; font-size: 15px; line-height: 1.45; display: flex; flex-direction: column;">
+
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB;">
+<div style="max-width: 1100px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+<a href="desktop.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #15171C;"><span style="width: 40px; height: 40px; border-radius: 11px; background: {{accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px;">К</span><span style="display: flex; flex-direction: column; line-height: 1.15;"><span style="font-weight: 700; font-size: 18px;">КИТиС</span><span style="font-size: 11.5px; color: #5B6270;">Регистрация</span></span></a>
+<a href="login.html" class="tap" style="display: inline-flex; align-items: center; height: 42px; padding: 0 14px; border-radius: 12px; border: 1px solid #DCE0E6; color: #15171C; font-weight: 600; font-size: 14px; text-decoration: none;">У меня есть аккаунт</a>
+</div>
+</header>
+
+<main style="flex: 1; width: 100%; max-width: 640px; margin: 0 auto; box-sizing: border-box; padding: 24px 16px 48px;">
+<form onSubmit="{{submit}}" novalidate style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 16px; animation: kFadeUp .4s ease both;">
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.01em;">Регистрация</h1>
+<span style="font-size: 14px; color: #5B6270;">После регистрации сайт запомнит вас, а профиль можно будет изменить и добавить фото.</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<span style="font-size: 14px; font-weight: 600;">Кто вы?</span>
+<div role="radiogroup" aria-label="Кто вы" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;">
+<sc-for list="{{roles}}" as="r" hint-placeholder-count="3">
+<button type="button" role="radio" class="tap" aria-checked="{{r.checked}}" onClick="{{r.pick}}" style="min-height: 48px; padding: 6px; border-radius: 12px; border: {{r.border}}; background: {{r.bg}}; color: #15171C; font-weight: 600; font-size: 14px; cursor: pointer;">{{r.label}}</button>
+</sc-for>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;">
+<sc-for list="{{nameFields}}" as="f" hint-placeholder-count="3">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600;">{{f.label}}
+<input class="inp" type="text" autocomplete="{{f.auto}}" lang="ru" value="{{f.value}}" placeholder="{{f.ph}}" onChange="{{f.on}}" style="border-color: {{f.border}};">
+<span style="font-size: 12.5px; font-weight: 500; color: {{f.noteFg}};">{{f.note}}</span>
+</label>
+</sc-for>
+</div>
+
+<sc-if value="{{roleStudent}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<span style="font-size: 14px; font-weight: 600;">Группа <span style="font-weight: 500; color: #5B6270;">· {{groupPicked}}</span></span>
+<input class="inp" type="search" placeholder="Начните вводить, например ИСр" value="{{gq}}" onChange="{{onGq}}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; max-height: 176px; overflow-y: auto;">
+<sc-for list="{{groupOpts}}" as="g" hint-placeholder-count="12">
+<button type="button" class="tap" onClick="{{g.pick}}" aria-pressed="{{g.pressed}}" style="height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid {{g.border}}; background: {{g.bg}}; color: {{g.fg}}; font-weight: 600; font-size: 14px; cursor: pointer;">{{g.name}}</button>
+</sc-for>
+</div>
+<sc-if value="{{err.hasGroup}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12.5px; color: #A1261B; font-weight: 500;">{{err.group}}</span></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{roleTeacher}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<span style="font-size: 14px; font-weight: 600;">Вы в списке преподавателей <span style="font-weight: 500; color: #5B6270;">· {{teacherPicked}}</span></span>
+<input class="inp" type="search" placeholder="Фамилия" value="{{tq}}" onChange="{{onTq}}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; max-height: 176px; overflow-y: auto;">
+<sc-for list="{{teacherOpts}}" as="t" hint-placeholder-count="10">
+<button type="button" class="tap" onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid {{t.border}}; background: {{t.bg}}; color: {{t.fg}}; font-weight: 600; font-size: 14px; cursor: pointer;">{{t.name}}</button>
+</sc-for>
+</div>
+<sc-if value="{{err.hasTeacher}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12.5px; color: #A1261B; font-weight: 500;">{{err.teacher}}</span></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{roleAbitur}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<span style="font-size: 14px; font-weight: 600;">Что интересует <span style="font-weight: 500; color: #5B6270;">· можно не выбирать</span></span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px;">
+<sc-for list="{{specs}}" as="sp" hint-placeholder-count="10">
+<button type="button" class="tap" onClick="{{sp.pick}}" aria-pressed="{{sp.pressed}}" style="min-height: 40px; padding: 6px 12px; border-radius: 10px; border: 1px solid {{sp.border}}; background: {{sp.bg}}; color: {{sp.fg}}; font-weight: 500; font-size: 13.5px; text-align: left; cursor: pointer;">{{sp.name}}</button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600;">E-mail
+<input class="inp" type="email" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="name@mail.ru" value="{{email}}" onChange="{{onEmail}}" style="border-color: {{emailBorder}};">
+<sc-if value="{{err.hasEmail}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12.5px; color: #A1261B; font-weight: 500;">{{err.email}}</span></sc-if>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600;">Пароль
+<input class="inp" type="password" autocomplete="new-password" placeholder="8+ символов, буквы и цифры" maxlength="72" onChange="{{onPass}}" style="border-color: {{passBorder}};">
+<sc-if value="{{err.hasPassword}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12.5px; color: #A1261B; font-weight: 500;">{{err.password}}</span></sc-if>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600;">Повторите пароль
+<input class="inp" type="password" autocomplete="new-password" onChange="{{onPass2}}" style="border-color: {{pass2Border}};">
+<sc-if value="{{err.hasPassword2}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12.5px; color: #A1261B; font-weight: 500;">{{err.password2}}</span></sc-if>
+</label>
+</div>
+
+<label style="display: flex; align-items: flex-start; gap: 10px; min-height: 44px; font-size: 14px; color: #3A404C; cursor: pointer;"><input type="checkbox" onChange="{{onConsent}}" style="flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: {{accent}};"><span>Согласен(на) на обработку персональных данных<sc-if value="{{err.hasConsent}}" hint-placeholder-val="{{ false }}"><br><span style="color: #A1261B; font-weight: 500;">{{err.consent}}</span></sc-if></span></label>
+<sc-if value="{{err.hasForm}}" hint-placeholder-val="{{ false }}"><div role="alert" style="padding: 10px 12px; border-radius: 10px; background: #FDECEC; color: #A1261B; font-size: 14px; font-weight: 500;">{{err.form}}</div></sc-if>
+<button type="submit" class="tap" style="height: 52px; border-radius: 12px; border: 0; background: #15171C; color: #FFFFFF; font-weight: 600; font-size: 16px; cursor: pointer;">{{submitLabel}}</button>
+<span style="font-size: 12.5px; color: #5B6270;">Аккаунт хранится в этом браузере. ФИО — только русскими буквами, без цифр и знаков.</span>
+</form>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#2D5BE3","options":["#2D5BE3","#0F766E","#7C3AED","#C2410C"]},"$preview":{"width":1200,"height":900}}'></script>
+<script src="dc-runtime.js?v=7fb69be3c1"></script>
+<script src="js/page-register.js?v=351621d3bc"></script>
+</body>
+</html>

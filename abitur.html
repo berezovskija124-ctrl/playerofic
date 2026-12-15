@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://kitis.ru; connect-src 'self'; frame-src 'self'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script src="js/guard.js?v=82f96f5f9b"></script>
+
+<title>КИТиС · Абитуриентам</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Учебный проект: новый сайт расписания КИТиС — Абитуриентам.">
+<style>
+x-dc{display:none}
+html,body{margin:0}
+body{background:#F4F5F7}
+.kb{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 14px;padding:7px 16px;background:#FFF4D6;color:#4D3A00;font:500 12.5px/1.4 'Onest',system-ui,-apple-system,'Segoe UI',sans-serif;text-align:center;border-bottom:1px solid #EFDCA0}
+.kb a{color:#4D3A00;font-weight:700}
+html[data-fit] body{background:#E6E9ED}
+html[data-fit] #app{padding:24px 16px}
+html[data-fit] #app>div{margin:0 auto;flex:none}
+html[data-fit=phone] #app>div{border-radius:38px;box-shadow:0 0 0 10px #15171C,0 30px 80px rgba(21,23,28,.28)}
+html[data-fit=phone] #app{padding:34px 16px}
+html.phone-full #app{padding:0}
+html.phone-full #app>div{width:100%!important;height:calc(100dvh - var(--kb-h,0px));border-radius:0!important;box-shadow:none!important}
+html.phone-full body{background:#F4F5F7}
+body{padding-bottom:env(safe-area-inset-bottom,0px)}
+html.phone-full body{padding-bottom:0}
+@media (max-width:520px){.kb .kb-x{display:none}}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{font-variant-numeric:tabular-nums}
+html[data-framed] body>*{display:none!important}
+/* телефон: страница прокручивается целиком, шапка и нижнее меню прилипают — ничего не прыгает */
+html.phone-full #app>div.m-root{height:auto!important;min-height:calc(100dvh - var(--kb-h,0px));overflow:visible!important}
+html.phone-full .m-head{position:sticky;top:0;z-index:30}
+html.phone-full .m-scroll{flex:1 0 auto!important;overflow:visible!important}
+html.phone-full .m-nav{position:sticky;bottom:0;z-index:30}
+html.phone-full .m-sheet{position:fixed!important;z-index:60!important}
+html.phone-full:has(.m-sheet),html.phone-full:has(.m-sheet) body{overflow:hidden}
+html:has([data-scroll-lock]),html:has([data-scroll-lock]) body{overflow:hidden}
+/* живые кнопки: отклик на наведение, нажатие и фокус */
+button,a,[role=button],[role=tab],select,summary,label{-webkit-tap-highlight-color:transparent}
+button:not(:disabled),a[href],select,summary{transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease,filter .2s ease,opacity .2s ease}
+button{position:relative}
+button::after,a.tap::after{content:'';position:absolute;inset:0;border-radius:inherit;background:#15171C;opacity:0;pointer-events:none;transition:opacity .18s ease}
+a.tap{position:relative}
+@media (hover:hover) and (pointer:fine){
+button:not(:disabled):hover::after,a.tap:hover::after{opacity:.05}
+a[href][style*="display: flex"]:not(header a):not(nav a):not(footer a):hover,a[href][style*="display: inline-flex"]:not(header a):not(nav a):not(footer a):hover,a[href][style*="display: grid"]:not(header a):not(nav a):not(footer a):hover,a[href][style*="display: block"]:not(header a):not(nav a):not(footer a):hover{transform:translateY(-2px);box-shadow:0 10px 24px -14px rgba(21,23,28,.45)}
+}
+button:not(:disabled):active,a[href]:active{transform:scale(.97);transition-duration:.06s}
+button:not(:disabled):active::after,a.tap:active::after{opacity:.08}
+/* затемнение под списками, шторками и меню — не кнопка: не сжимается при нажатии и не «улетает» */
+button[style*="inset: 0"],button[style*="inset: 0"]:active{transform:none!important;transition:none!important}
+button[style*="inset: 0"]::after{content:none!important}
+:focus{outline:none}
+/* рамка фокуса — только при работе с клавиатуры (Tab), мышью и пальцем синего выделения нет */
+html.kbd :focus-visible{outline:2px solid #15171C!important;outline-offset:2px}
+input:focus,select:focus,textarea:focus{outline:none!important}
+label:focus-within{box-shadow:inset 0 0 0 1px #9AA1AD}
+button:disabled{cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){button,a{transition:none!important}}
+/* версия для слабовидящих */
+html.a11y .a11y-off,html:not(.a11y) .a11y-on{display:none}
+html.a11y body{zoom:1.18}
+html.a11y{filter:contrast(1.12)}
+html.a11y #app a{text-decoration:underline!important;text-underline-offset:3px}
+html.a11y.kbd :focus-visible{outline-width:4px!important}
+@media print{.kb,nav,.no-print{display:none!important}body{background:#fff!important}}
+</style>
+</head>
+<body>
+<div class="kb" role="note"><span>Учебный проект · не официальный сайт КИТиС</span><span class="kb-x">Данные: kitis.ru и 94.72.18.202:8083</span><a href="about.html">О проекте</a></div>
+<div id="app"></div>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#2D5BE3}a:hover{color:#1E3FA8}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div id="top" style="min-height: 100vh; background: #F4F5F7; color: #15171C; font-family: 'Onest', system-ui, sans-serif; font-size: 15px; line-height: 1.45; display: flex; flex-direction: column;">
+
+<div style="background: #15171C; color: #D5D9E0; font-size: 13px;">
+<div style="max-width: 1360px; margin: 0 auto; padding: 8px clamp(16px, 3vw, 32px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px;">
+<span>Калининград, ул. Горького, 166 · <a href="tel:+74012916106" style="color: #FFFFFF; text-decoration: none;">+7 (4012) 91-61-06</a></span>
+<nav aria-label="Служебные ссылки" style="display: flex; flex-wrap: wrap; gap: 4px 20px;">
+<a href="#a11y" data-a11y-toggle role="button" style="display: inline-flex; align-items: center; gap: 6px; color: #FFFFFF; text-decoration: none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg><span class="a11y-off">Версия для слабовидящих</span><span class="a11y-on">Обычная версия</span></a>
+<a href="sitemap.html" style="color: #FFFFFF; text-decoration: none;">Сведения об образовательной организации</a>
+<a href="https://vk.com/kitis39" style="color: #FFFFFF; text-decoration: none;">ВКонтакте</a>
+</nav>
+</div>
+</div>
+
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB;">
+<div style="max-width: 1360px; margin: 0 auto; padding: 12px clamp(16px, 3vw, 32px); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px;">
+<a href="home.html" style="display: flex; align-items: center; gap: 12px; text-decoration: none; color: #15171C;">
+<span style="width: 44px; height: 44px; border-radius: 12px; background: {{accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 22px;">К</span>
+<span style="display: flex; flex-direction: column; line-height: 1.15;"><span style="font-weight: 700; font-size: 20px; letter-spacing: -0.01em;">КИТиС</span><span style="font-size: 11.5px; color: #5B6270; max-width: 210px;">Колледж информационных технологий и строительства</span></span>
+</a>
+<nav aria-label="Расписание" style="flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 4px;">
+<a href="desktop.html" style="padding: 10px 12px; border-radius: 10px; font-weight: 500; font-size: 14.5px; text-decoration: none; color: #3A404C;">Расписание</a>
+<a href="desktop.html" style="padding: 10px 12px; border-radius: 10px; font-weight: 500; font-size: 14.5px; text-decoration: none; color: #3A404C;">Группы</a>
+<a href="desktop.html" style="padding: 10px 12px; border-radius: 10px; font-weight: 500; font-size: 14.5px; text-decoration: none; color: #3A404C;">Преподаватели</a>
+<a href="desktop.html" style="padding: 10px 12px; border-radius: 10px; font-weight: 500; font-size: 14.5px; text-decoration: none; color: #3A404C;">Аудитории</a>
+<a href="desktop.html" style="padding: 10px 12px; border-radius: 10px; font-weight: 500; font-size: 14.5px; text-decoration: none; color: #3A404C;">Звонки</a>
+<a href="desktop.html" style="padding: 10px 12px; border-radius: 10px; font-weight: 500; font-size: 14.5px; text-decoration: none; color: #3A404C;">Итоги</a>
+<a href="desktop.html" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; font-weight: 600; font-size: 14.5px; text-decoration: none; background: #15171C; color: #FFFFFF;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Меню</a>
+</nav>
+<a href="login.html" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; box-sizing: border-box; border-radius: 12px; background: #15171C; color: #FFFFFF; font-weight: 600; font-size: 14px; text-decoration: none;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"></path></svg>Войти</a>
+</div>
+</header>
+
+<section style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB;">
+<div style="max-width: 1360px; margin: 0 auto; padding: 40px clamp(16px, 3vw, 32px) 44px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 28px 48px;">
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px;">
+<nav aria-label="Путь" style="display: flex; gap: 8px; font-size: 13px; color: #5B6270;"><a href="home.html" style="color: #5B6270; text-decoration: none;">Главная</a><span aria-hidden="true">/</span><span style="color: #15171C; font-weight: 500;">Абитуриентам</span></nav>
+<h1 style="margin: 0; font-size: clamp(34px, 4vw, 52px); line-height: 1.05; font-weight: 700; letter-spacing: -0.025em;">Поступление в КИТиС</h1>
+<p style="margin: 0; max-width: 640px; font-size: 18px; color: #3A404C;">Веб-разработка, сетевое администрирование, разработка игр, строительство, туризм и рабочие профессии. Поступление после 9 и 11 класса.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px;">
+<a href="https://www.gosuslugi.ru/" style="display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 22px; border-radius: 14px; background: {{accent}}; color: #FFFFFF; font-weight: 600; font-size: 16px; text-decoration: none;">Подать заявление на Госуслугах</a>
+<a href="#catalog" style="display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 22px; border-radius: 14px; border: 1px solid #C9CED6; background: #FFFFFF; color: #15171C; font-weight: 600; font-size: 16px; text-decoration: none;">Специальности и профессии</a>
+<a href="register.html" style="display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 22px; border-radius: 14px; background: #F1F3F6; color: #15171C; font-weight: 600; font-size: 16px; text-decoration: none;">Регистрация абитуриента</a>
+</div>
+</div>
+<aside style="flex: 1 1 360px; min-width: 0; background: #F4F5F7; border: 1px solid #E3E6EB; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 14px;">
+<h2 style="margin: 0; font-size: 19px; font-weight: 700;">Приёмная комиссия</h2>
+<div style="display: flex; gap: 10px; align-items: flex-start;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B6270" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg><span>Калининград, ул. Горького, 166</span></div>
+<div style="display: flex; gap: 10px; align-items: flex-start;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B6270" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg><span><a href="tel:+74012964256" style="color: #15171C;">8 (4012) 96-42-56</a>, доб. 2</span></div>
+<div style="display: flex; gap: 10px; align-items: flex-start;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B6270" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span>Пн – ср, 9:00 – 15:00<br><span style="color: #5B6270;">Чт – вс — выходные</span></span></div>
+<div style="display: flex; gap: 10px; align-items: flex-start;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B6270" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg><a href="mailto:info@kitis.ru" style="color: #15171C;">info@kitis.ru</a></div>
+<a href="https://kitis.ru/upload/medialibrary/582/346zlysubndipunvm2a1fwcoop3kihoo/%D0%9F%D0%B0%D0%BC%D1%8F%D1%82%D0%BA%D0%B0%20%D0%B0%D0%B1%D0%B8%D1%82%D1%83%D1%80%D0%B8%D0%B5%D0%BD%D1%82%D1%83%202026.pdf" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; margin-top: 4px; padding: 0 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid #DCE0E6; color: #15171C; text-decoration: none; font-weight: 600; font-size: 14px;"><span style="display: inline-flex; align-items: center; gap: 8px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5"></path></svg>Памятка абитуриента 2026, PDF</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B6270" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"></path></svg></a>
+</aside>
+</div>
+</section>
+
+<section style="width: 100%; max-width: 1360px; margin: 0 auto; box-sizing: border-box; padding: 40px clamp(16px, 3vw, 32px) 0; display: flex; flex-direction: column; gap: 18px;">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px;">
+<h2 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em;">Как поступить</h2>
+<span style="font-size: 14px; color: #5B6270;">Сроки приёмной кампании 2026 — из памятки абитуриента</span>
+</div>
+<ol style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px;">
+<sc-for list="{{steps}}" as="st" hint-placeholder-count="5">
+<li style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+<span style="width: 36px; height: 36px; border-radius: 50%; background: {{st.bg}}; color: {{st.fg}}; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center;">{{st.n}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px; font-weight: 700; color: #3A404C;">{{st.date}}</span>
+</div>
+<span style="font-weight: 700; font-size: 16px; line-height: 1.3;">{{st.title}}</span>
+<span style="font-size: 14px; color: #5B6270;">{{st.text}}</span>
+</li>
+</sc-for>
+</ol>
+</section>
+
+<section id="catalog" style="width: 100%; max-width: 1360px; margin: 0 auto; box-sizing: border-box; padding: 44px clamp(16px, 3vw, 32px) 0; display: flex; flex-direction: column; gap: 16px;">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px;">
+<h2 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em;">Специальности и профессии</h2>
+<span style="font-size: 14px; color: #5B6270;">{{countLabel}}</span>
+</div>
+<div role="group" aria-label="Направление" style="display: flex; flex-wrap: wrap; gap: 8px;">
+<sc-for list="{{dirChips}}" as="c" hint-placeholder-count="5">
+<button type="button" onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" style="height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid {{c.border}}; background: {{c.bg}}; color: {{c.fg}}; font-weight: 600; font-size: 14px; cursor: pointer;">{{c.label}}</button>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); grid-auto-rows: 1fr; gap: 16px; align-items: stretch;">
+<sc-for list="{{list}}" as="p" hint-placeholder-count="10">
+<article style="height: 100%; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px;">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: #3A404C;">{{p.code}}</span>
+<span style="font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: {{p.tagFg}};">{{p.kind}}</span>
+</div>
+<h3 style="margin: 0; font-size: 18px; line-height: 1.25; font-weight: 700;">{{p.name}}</h3>
+<div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #EEF0F3; padding-top: 12px;">
+<span style="font-size: 12.5px; font-weight: 600; color: #5B6270;">{{p.subjTitle}}</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px;">
+<sc-for list="{{p.subjects}}" as="sb" hint-placeholder-count="5">
+<span style="font-size: 12.5px; padding: 3px 9px; border-radius: 7px; background: #F1F3F6; color: #15171C;">{{sb.name}}</span>
+</sc-for>
+</div>
+</div>
+<a href="{{p.href}}" class="tap" style="margin-top: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; border-radius: 12px; background: #F1F3F6; color: #15171C; font-weight: 600; font-size: 14px; text-decoration: none;">Подробнее о программе<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a>
+</article>
+</sc-for>
+</div>
+<a href="https://цифровойпомощник.рф/action" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px; border-radius: 18px; background: #15171C; color: #FFFFFF; text-decoration: none;">
+<span style="display: flex; flex-direction: column; gap: 2px;"><span style="font-weight: 700; font-size: 18px;">Не знаете, что выбрать?</span><span style="font-size: 14px; color: #C5CAD3;">«Цифровой помощник выбора профессий»</span></span>
+<span style="display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 12px; background: #FFFFFF; color: #15171C; font-weight: 600; font-size: 14px;">Открыть</span>
+</a>
+</section>
+
+<section style="width: 100%; max-width: 1360px; margin: 0 auto; box-sizing: border-box; padding: 44px clamp(16px, 3vw, 32px) 0; display: flex; flex-wrap: wrap; gap: 20px;">
+<div style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 14px;">
+<h2 style="margin: 0; font-size: 22px; font-weight: 700;">Документы</h2>
+<ul style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 20px;">
+<sc-for list="{{docs}}" as="dc" hint-placeholder-count="8">
+<li style="display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{dc.color}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px;"><path d="M20 6 9 17l-5-5"></path></svg><span>{{dc.text}}</span></li>
+</sc-for>
+</ul>
+<p style="margin: 0; font-size: 13.5px; color: #5B6270;">Несовершеннолетний подаёт документы вместе с родителем или законным представителем. Через Госуслуги достаточно копии или электронного дубликата документа об образовании.</p>
+</div>
+<div style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 12px;">
+<h2 style="margin: 0; font-size: 22px; font-weight: 700;">Как подать</h2>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: #F4F5F7;"><span style="font-weight: 600;">Лично</span><span style="font-size: 14px; color: #5B6270;">ул. Горького, 166</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: #F4F5F7;"><span style="font-weight: 600;">Почтой</span><span style="font-size: 14px; color: #5B6270;">236029, Калининград, ул. Горького, 166</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: {{accentSoft}};"><span style="font-weight: 600;">Через Госуслуги</span><span style="font-size: 14px; color: #3A404C;">Статус заявления — в личном кабинете</span></div>
+</div>
+</section>
+
+<section style="width: 100%; max-width: 1360px; margin: 0 auto; box-sizing: border-box; padding: 44px clamp(16px, 3vw, 32px) 0; display: flex; flex-direction: column; gap: 18px;">
+<h2 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em;">Полезно знать</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px;">
+<sc-for list="{{infos}}" as="i" hint-placeholder-count="4">
+<a href="{{i.h}}" style="display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E3E6EB; color: #15171C; text-decoration: none;">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: {{i.bg}}; color: {{i.fg}}; display: flex; align-items: center; justify-content: center;"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path data-dc-d="{{i.d}}"></path></svg></span>
+<span style="font-weight: 700; font-size: 16px;">{{i.title}}</span>
+<span style="font-size: 14px; color: #5B6270;">{{i.text}}</span>
+</a>
+</sc-for>
+</div>
+</section>
+
+<section style="width: 100%; max-width: 1360px; margin: 0 auto; box-sizing: border-box; padding: 44px clamp(16px, 3vw, 32px) 56px; display: flex; flex-wrap: wrap; gap: 20px;">
+<div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px;">
+<h2 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em;">Частые вопросы</h2>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 18px; padding: 4px 20px;">
+<sc-for list="{{faq}}" as="q" hint-placeholder-count="7">
+<div style="border-bottom: 1px solid {{q.line}};">
+<button type="button" onClick="{{q.toggle}}" aria-expanded="{{q.expanded}}" style="width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border: 0; background: transparent; color: #15171C; font-weight: 600; font-size: 16px; text-align: left; cursor: pointer;">{{q.q}}<span style="flex: none; width: 32px; height: 32px; border-radius: 9px; background: #F1F3F6; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 500; line-height: 1;">{{q.sign}}</span></button>
+<sc-if value="{{q.open}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 0 44px 18px 0; font-size: 15px; color: #3A404C;">{{q.a}}</p>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+<aside style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px;">
+<h2 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em;">Новости приёма</h2>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 18px; padding: 6px 18px;">
+<a href="home.html" style="display: flex; flex-direction: column; gap: 2px; padding: 14px 0; border-bottom: 1px solid #EEF0F3; color: #15171C; text-decoration: none;"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5B6270;">19.10.2026</span><span style="font-weight: 600; font-size: 15px;">День открытых дверей!</span></a>
+<a href="home.html" style="display: flex; flex-direction: column; gap: 2px; padding: 14px 0; border-bottom: 1px solid #EEF0F3; color: #15171C; text-decoration: none;"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5B6270;">20.08.2026</span><span style="font-weight: 600; font-size: 15px;">«Кадры» — бесплатное обучение в рамках национального проекта</span></a>
+<a href="home.html" style="display: flex; flex-direction: column; gap: 2px; padding: 14px 0; color: #15171C; text-decoration: none;"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5B6270;">19.06.2026</span><span style="font-weight: 600; font-size: 15px;">Приёмная комиссия открыта!</span></a>
+</div>
+<div style="background: {{accentSoft}}; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px;">
+<span style="font-weight: 700; font-size: 16px;">Не пропустить сроки</span>
+<span style="font-size: 14px; color: #3A404C;">После регистрации на сайте новости приёмной комиссии будут приходить на почту.</span>
+<a href="register.html" style="display: inline-flex; align-items: center; justify-content: center; height: 44px; border-radius: 12px; background: {{accent}}; color: #FFFFFF; font-weight: 600; font-size: 14px; text-decoration: none;">Регистрация</a>
+</div>
+</aside>
+</section>
+
+<footer style="background: #15171C; color: #C5CAD3; font-size: 14px;">
+<div style="max-width: 1360px; margin: 0 auto; padding: 36px clamp(16px, 3vw, 32px) 24px; display: flex; flex-direction: column; gap: 24px;">
+<div style="display: flex; flex-wrap: wrap; gap: 24px 48px;">
+<div style="flex: 2 1 300px; display: flex; flex-direction: column; gap: 8px;">
+<span style="color: #FFFFFF; font-weight: 700; font-size: 18px;">КИТиС</span>
+<span>ГБУ КО ПОО «Колледж информационных технологий и строительства»</span>
+<span>236029, Калининград, ул. Горького, 166</span>
+<span><a href="tel:+74012916106" style="color: #FFFFFF;">+7 (4012) 91-61-06</a> · <a href="mailto:info@kitis.ru" style="color: #FFFFFF;">info@kitis.ru</a></span>
+</div>
+<nav aria-label="Абитуриентам" style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 8px;">
+<span style="color: #FFFFFF; font-weight: 600;">Абитуриентам</span>
+<a href="college.html#p=ab-hostel" style="color: #C5CAD3; text-decoration: none;">Заселение в общежитие</a>
+<a href="college.html#p=ab-credit" style="color: #C5CAD3; text-decoration: none;">Образовательный кредит</a>
+<a href="college.html#p=ab-target" style="color: #C5CAD3; text-decoration: none;">Целевое обучение</a>
+<a href="college.html#p=ab-faq" style="color: #C5CAD3; text-decoration: none;">Вопросы и ответы</a>
+</nav>
+<nav aria-label="Обязательные разделы" style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 8px;">
+<span style="color: #FFFFFF; font-weight: 600;">Официально</span>
+<a href="sitemap.html" style="color: #C5CAD3; text-decoration: none;">Сведения об образовательной организации</a>
+<a href="sitemap.html" style="color: #C5CAD3; text-decoration: none;">Обращения граждан</a>
+<a href="sitemap.html" style="color: #C5CAD3; text-decoration: none;">Противодействие коррупции и безопасность</a>
+</nav>
+</div>
+<div style="border-top: 1px solid #2C3039; padding-top: 16px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; font-size: 13px;">
+<span>Источник расписания: <a href="http://94.72.18.202:8083" style="color: #FFFFFF; font-weight: 600;">http://94.72.18.202:8083</a></span>
+<span>© 2026 КИТиС</span>
+</div>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#2D5BE3","options":["#2D5BE3","#0F766E","#7C3AED","#C2410C"]},"$preview":{"width":1440,"height":3300}}'></script>
+<script src="dc-runtime.js?v=7fb69be3c1"></script>
+<script src="js/page-abitur.js?v=21d1ec3a54"></script>
+</body>
+</html>
